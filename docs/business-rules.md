@@ -1,0 +1,122 @@
+# Règles métier
+
+Synthèse du cahier des charges du propriétaire (28 décembre 2026). Ce que le code fait déjà ou non est dans [ROADMAP.md](../ROADMAP.md).
+
+## Contexte
+
+Tournées de 10 à 60 établissements ou plus, sur un ou plusieurs jours, dans des villes belges : remplacer des cartes, installer des paniers, remplacer des affiches, vérifier des supports. Le point de départ varie. Une main est souvent prise par le bac.
+
+Objectif : commencer quand on veut, finir le plus tôt possible, faire un maximum de points, sans avoir à réfléchir à l'organisation.
+
+## Interface
+
+- Quatre onglets : Accueil, Liste, Trajets, Récap. Feuilles qui montent du bas, pas d'alertes du navigateur.
+- Premium, minimaliste, grands boutons, textes jamais minuscules, animations discrètes.
+- Avant le shift : heure en direct, tournée, jour, départ conseillé, fin estimée, bouton Démarrer. Ni fiche, ni bouton GPS, ni retard.
+- Pendant : uniquement le prochain établissement, sans défilement. Progression, chrono, pause ; numéro, nom, adresse, horaires, arrivée, trajet, parking, remarques, matériel, missions. Actions : Waze, Google Maps, Valider, Fermé, Replanifier, Détails.
+- Trajets : carte, position, voiture, prochain arrêt, points proches et raison du choix. Pas une deuxième liste.
+
+## Shift
+
+- Démarrer enregistre l'heure réelle, demande le GPS, vérifie les contraintes et recalcule depuis maintenant. Commencer à 10h20 au lieu de 9h n'est pas un retard.
+- Plusieurs pauses, reprise, fin, reprise exceptionnelle, correction des heures, historique.
+- En pause : seulement « En pause » et « Reprendre le shift ». Temps effectif suspendu, puis recalcul.
+- Le chrono reste juste si l'app est fermée.
+
+## Statuts
+
+| Statut | Sens |
+|---|---|
+| À faire | Encore à visiter |
+| Validé | Mission réalisée |
+| Fermé constaté | Passage réel devant l'établissement fermé |
+| Fermé selon les horaires | Fermé maintenant, autre créneau possible : reste à faire |
+| Reporté | Remis à plus tard volontairement |
+| Exclu | À ne jamais visiter ni réintégrer automatiquement |
+| Partiellement réalisé | Une partie des missions reste à faire |
+
+Valider : feuille, note facultative, Continuer. Enregistrement immédiat (statut, date et heure réelles, note, jour), sans attendre serveur ni IA. Bouton ou swipe, pas de doublon, annulation possible.
+
+Quatre dates distinctes : prévue au départ, planifiée actuellement, jour réel, heure réelle. Un point de mardi fait lundi compte lundi, disparaît de mardi et garde son jour d'origine. Idem pour une fermeture constatée en avance.
+
+## Replanifier
+
+Note facultative dans tous les cas, conservée dans l'historique.
+
+1. **Automatiquement** : proposer un autre arrêt utile et réinsérer le point au meilleur moment. L'ordre change réellement, y compris dans la liste.
+2. **À partir de** : créneaux de 30 minutes. C'est une heure minimale, pas un rendez-vous.
+3. **Demain** : meilleure position dans la tournée suivante, pas la fin de liste.
+
+## Priorités du moteur
+
+1. Contraintes obligatoires. 2. Nombre de points réalisés. 3. Éviter les fermetures. 4. Heure maximale de fin. 5. Temps total. 6. Kilomètres. 7. Changements de stationnement. 8. Attentes. 9. Parcours stable et compréhensible.
+
+L'ordre de la feuille est un bon indice géographique, pas une obligation. Prendre en compte : position, heure, horaires, reports, marche et voiture, sens uniques, ponts, trafic si disponible, stationnement, retour à la voiture, matériel, durée de visite, jours suivants, destination finale.
+
+## Cas réels de référence
+
+1. **Hors ordre** : B fait avant C → tout recalculer depuis B.
+2. **Avance** : la réutiliser, ne pas attendre devant une porte fermée.
+3. **Retard** : nouvelles estimations, retard en rouge, points impossibles reprogrammés.
+4. **Double créneau** : arrivée 14h10 pour 11h30–14h / 18h–22h → le soir, sinon le lendemain si ouvert.
+5. **Point de demain à côté** : le proposer en avance si la suite n'en souffre pas.
+6. **Retour à la voiture** : garder le même prochain arrêt.
+7. **Deux cinémas** : Rocourt en fin de journée, Palace au centre faisable dès qu'on est à côté.
+8. **Matériel** : compter le retour à la voiture et la préparation.
+
+## Horaires
+
+Plusieurs créneaux par jour, jours fermés, congés, exceptions, fermeture après minuit. Une constatation sur place prime temporairement. La visite entière doit tenir avant la fermeture. Garder source et date de vérification, signaler l'incertain, ne jamais inventer.
+
+## Voiture et boucles à pied
+
+Privilégier le gratuit et un seul stationnement pour des points à environ 5 minutes à pied. Limiter la marche selon la charge. Enregistrer position, durée maximale, temps restant et matériel. Actions : Je suis garé ici, Retour à la voiture, Je reprends la voiture, Récupérer du matériel. Ne jamais annoncer gratuit sans vérification.
+
+## GPS
+
+Waze et Google Maps naviguent, Virage choisit. Sans GPS : dernière position fiable ou dernier point réalisé. iOS coupe le GPS d'une app web en arrière-plan.
+
+## Liste
+
+Tous les jours consultables. Ligne compacte : numéro d'origine (fixe, indépendant de l'ordre), nom, statut, heure, F2F, Waze, validation. Dépliée : toutes les actions. Sections À faire, À revoir, Fermés, Validés. Arrêt actif en premier, reportés réellement déplacés, validés en vert et en bas, retard en rouge seulement pendant la journée active.
+
+## Matériel
+
+| Full Facing | À prendre |
+|---|---|
+| Oui | Panier et cartes |
+| Non | Cartes seules |
+| À confirmer | Vérifier |
+
+Liège, sans Full Facing : 10, 12, 14, 17, 19, 20, 22, 23, 24, 26, 35, 49, 50, 52, 53. À confirmer : 54, 55. Le 51 en a un.
+
+**F2F** est une mission différente : affiches dans les toilettes. Les deux se combinent librement. Avertissement très visible sur l'accueil, la liste, la fiche, la validation et la préparation. Liège : 17, 18, 19, 23, 24, 50, 54, 55.
+
+À terme, chaque mission se valide séparément et le bac d'une boucle est calculé (paniers, lots, F2F, affiches), uniquement avec des quantités certaines. Ne pas interpréter une colonne ambiguë.
+
+## Récapitulatifs
+
+Deux textes, modifiables, copiés ou partagés à la main, jamais envoyés automatiquement.
+
+1. **Journée** : court, naturel. Seulement les points non réalisés, fermetures et raisons, reports finaux, points faits en avance, remarques utiles. Un point replanifié quatre fois puis validé n'apparaît pas. Vide avant toute action.
+2. **Heures** : une ligne par jour, par exemple « Lundi : 8h30 - 12h00 / 13h00 - 19h30 ».
+
+L'historique complet reste personnel et séparé.
+
+## Durées de départ
+
+Classique 7 min, F2F 10, Kinepolis Palace 20, Kinepolis Rocourt 35, stationnement 10. À remplacer progressivement par les durées réelles, trajet et mission séparés.
+
+## Import des feuilles
+
+Photos de travers, coupées, annotées, sur plusieurs pages, lignes barrées. Plusieurs lignes au même endroit = un arrêt, plusieurs missions (exemple : OXY et SHOWER chez New Fit). Conserver toutes les consignes : PAS GAIA, pas de Full Facing, pas d'alcool, affiches et emplacements spécifiques. L'adresse de la feuille prime : ne jamais choisir un homonyme. Demander seulement ce qui est incertain, puis validation finale.
+
+## Tournée de Liège, 28 au 30 décembre 2026
+
+Référence en fin de lundi, vérifiée dans le code. Une progression plus récente sur le téléphone prime.
+
+- Lundi : 13 validés (1, 32, 33, 34, 35, 36, 37, 39, 44, 46, 47, 48, 53), 3 fermés (38 du 23 au 3 janvier ; 51 ; 50, passage à 19h).
+- Reportés à mardi : 49 (18h25), 22 (18h41), 2 (19h03).
+- Mardi, 31 à faire : 2, 5, 6, 8 à 25, 27, 28, 29, 31, 40, 45, 49, 52, 54, 55.
+- Mercredi, 4 à faire : 26, 30, puis le soir 42 avant 43.
+- Exclus : 3, 4, 7, 41.
