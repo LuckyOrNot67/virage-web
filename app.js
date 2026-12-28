@@ -32,6 +32,44 @@ function patch(p,change,reason){let before=p.day,fields={day:'Jour',time:'Passag
 for(let k in change)if(change[k]!==p[k]){let fmt=v=>k==='day'?days[v]:k==='park'?parks[v]||'Aucun':v||'—';diff.push(fields[k]+' · '+fmt(p[k])+' → '+fmt(change[k]))}
 if(!diff.length&&!reason)return
 Object.assign(p,change);log(p,diff.join(' / ')+(reason?' — '+reason:''),before);save()}
+// Reprise unique du récap communiqué pour le lundi 28 décembre.
+function restoreMonday(){
+ const tag='liege-28-recap-v1'
+ if(db.applied.includes(tag))return
+ const closed={38:'Du 23 au 3 janvier.',51:'Aucune information sur place.',50:'Aucune information sur place. Passage à 19h.'}
+ const moved={49:'18:25',22:'18:41',2:'19:03'}
+ const done=[53,34,33,32,36,44,39,46,47,35,48,1,37]
+ const ids=[...done,38,51,50,49,22,2]
+ if(!ids.every(id=>point(id)&&point(id).addr===liege.points.find(x=>x.id===id)?.addr))return
+ const add=(q,text,extra={})=>db.logs.push({id:q.id,name:q.name,from:0,to:0,time:'Récap',text,...extra})
+ for(const id of ids){
+  const q=point(id)
+  if(q.status!=='À faire'||q.day!==(id===37||id===38?1:0)||db.logs.some(l=>l.id===id&&(l.result||l.moved||l.from!==l.to||l.text.startsWith('Statut ·'))))continue
+  if(moved[id]){
+   if(q.fixed&&!liege.points.find(x=>x.id===id).fixed)continue
+   const targetTime=moved[id]
+   Object.assign(q,{day:1,time:targetTime,fixed:true,auto:false,noSlot:false,later:0})
+   delete q.until
+   add(q,'Déplacé à mardi 29 à '+targetTime,{moved:true,to:1,targetTime})
+  }else{
+   if(q.day===1)q.plannedDay=1
+   q.day=0
+   q.status=closed[id]?'Fermé':'Validé'
+   const memo=closed[id]||''
+   add(q,'Statut · À faire → '+q.status+(memo?' — '+memo:''),{result:q.status,memo})
+  }
+ }
+ for(const [id,time] of [[34,'15:36'],[33,'15:36'],[32,'15:36'],[2,'15:49'],[53,'15:54'],[53,'auto'],[53,'17:00'],[36,'15:45']]){
+  const msg=id===36?'Déplacé à lundi 28 à 15:45 — Passage réservé à cette heure':time==='auto'?'Replanifié automatiquement · vers 20:08':'Replanifié à partir de '+time
+  if(!db.logs.some(l=>l.id===id&&l.text===msg))add(point(id),msg)
+ }
+ const s=db.sessions[0]??={}
+ if(!s.state&&!pts.some(q=>q.day===0&&q.status==='À faire'))s.state='end'
+ db.applied.push(tag)
+ save()
+}
+restoreMonday()
+
 function kit(p,short=false){
  if(p.day===3)return ''
  const no=p.facing==='Non',maybe=p.facing==='À confirmer'
@@ -279,7 +317,7 @@ function home(a,p,n){
  else {
  let title=pause?'En pause':ended?'Shift terminé':running?'Tournée parcourue':'Tournée de Liège'
  let action=pause||ended?'Reprendre le shift':'Démarrer le shift'
- html='<div class="pad intro"><h2>'+title+'</h2><p class="thin">'+(pause?'Le chrono est arrêté. ':ended?'Temps travaillé · '+duration(s)+' · ':'')+pending().length+' arrêt(s) à faire</p>'+(!running&&(!ended||p||waiting().length)?'<button class="wide primary" onclick="shift(\'on\')">'+action+'</button>':'')+(ended||running?'<button class="wide" onclick="go(day,2)">Voir le récap</button>':'')+(!running&&!pause?'<button class="flat wide" onclick="pickDay()">Changer de journée</button>':'')+'</div>'
+ html='<div class="pad intro"><h2>'+title+'</h2><p class="thin">'+(pause?'Le chrono est arrêté. ':ended&&s.begin?'Temps travaillé · '+duration(s)+' · ':'')+pending().length+' arrêt(s) à faire</p>'+(!running&&(!ended||p||waiting().length)?'<button class="wide primary" onclick="shift(\'on\')">'+action+'</button>':'')+(ended||running?'<button class="wide" onclick="go(day,2)">Voir le récap</button>':'')+(!running&&!pause?'<button class="flat wide" onclick="pickDay()">Changer de journée</button>':'')+'</div>'
  }
  $('view').innerHTML='<div class="home">'+top+'<section class="card">'+html+'</section>'+ '<div class="footOps">'+(running||pause?'<button class="flat" onclick="endShift()">Terminer le shift</button>':'')+'</div><small class="locState">'+(running?sourceLabel():'')+'</small>'+'</div>'
 }
@@ -319,7 +357,7 @@ function recap(){
  }
  let content=logs.length||valid.length||exceptions.length
  if(!content){$('view').innerHTML='<section class="card pad home"><h2>Récap vide</h2><p class="thin">Tes validations, fermetures, reports et notes apparaîtront ici au fil de ta tournée.</p></section>'+timesCard();return}
- let lines=['Hello, voici mon récap du routing de '+days[day].split(' ')[0].toLowerCase()+'.']
+ let lines=['Hello Greg, voici mon récap du routing de '+days[day].split(' ')[0].toLowerCase()+'.']
 
  let complete=!a.some(p=>p.status==='À faire')||s.state==='end'
  lines.push('',complete?(exceptions.length?'Tout est validé sauf':'Tout est validé.'):(valid.length+(valid.length===1?' point validé pour le moment.':' points validés pour le moment.')))
@@ -404,3 +442,4 @@ window.addEventListener('storage',e=>{if(e.key===key&&e.newValue){db=JSON.parse(
 connect()
 if(session().state==='on')lookup(shiftDay)
 render()
+
