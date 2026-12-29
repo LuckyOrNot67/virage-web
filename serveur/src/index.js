@@ -3,6 +3,15 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { DurableObject } from 'cloudflare:workers'
 import { PROMPTS, requete, cout } from './prompts.js'
+import APP from '../public/app.mjs'
+
+// Fichiers publics de la version de test : aucun secret, aucune progression.
+function fichier(chemin) {
+  const nom = chemin === '/' ? 'index.html' : chemin === '/comparer' ? 'comparer.html' : chemin.slice(1)
+  if (!Object.hasOwn(APP, nom)) return null
+  const f = APP[nom]
+  return new Response(Uint8Array.from(atob(f.base64), c => c.charCodeAt(0)), { headers: { 'content-type': f.type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' } })
+}
 
 const enc = new TextEncoder()
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('')
@@ -24,6 +33,8 @@ export default {
     const chemin = new URL(req.url).pathname
     try {
       if (chemin === '/etat') return dire({ virage: 'ok', pret: !!(env.ANTHROPIC_API_KEY && env.CODE_ACCES) })
+      const page = req.method === 'GET' ? fichier(chemin) : null
+      if (page) return page
       if (!env.CODE_ACCES || env.CODE_ACCES.length < 12) return dire({ erreur: 'CODE_ACCES absent ou trop court (12 caractères minimum)' }, 503)
       if (Number(req.headers.get('content-length')) > 1_500_000) return dire({ erreur: 'trop volumineux' }, 413)
       const m = env.MEMOIRE.get(env.MEMOIRE.idFromName('principal'))

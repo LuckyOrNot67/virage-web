@@ -16,3 +16,6 @@ ecrire('index.html', t => t.replace('content="Virage">', 'content="Virage Test">
 fs.copyFileSync(path.join(racine, 'tests/version.mjs'), path.join(cible, 'tests/version.mjs'))
 execFileSync(process.execPath, [path.join(cible, 'tests/version.mjs'), '--ecrire'], { stdio: 'inherit' })
 fs.rmSync(path.join(cible, 'tests'), { recursive: true })
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json' }
+const app = Object.fromEntries(fs.readdirSync(cible).map(f => [f, { type: TYPES[f.split('.').pop()], base64: fs.readFileSync(path.join(cible, f)).toString('base64') }]))
+fs.writeFileSync(path.join(cible, 'app.mjs'), 'export default ' + JSON.stringify(app) + '\n')

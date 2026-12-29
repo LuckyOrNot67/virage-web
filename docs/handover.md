@@ -7,7 +7,7 @@
 
 ## État
 
-Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque journée, petits écrans, sauvegardes et mode hors ligne développés et testés. Version de test et page de comparaison prêtes, servies par le serveur dès qu'il sera déployé. Serveur jamais déployé. Aucun vrai modèle n'a encore répondu. `main` et la version en ligne sont inchangés.
+Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque journée, petits écrans, sauvegardes et mode hors ligne développés et testés. Version de test et page de comparaison prêtes, servies par le serveur dès qu'il sera déployé. Serveur et version de test en ligne depuis le 29 décembre 2026, encore sans clé Claude ni code d'accès. Aucun vrai modèle n'a encore répondu. `main` et la version en ligne sont inchangés.
 
 ## Décisions du propriétaire
 
@@ -28,4 +28,4 @@ Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque 
 
 ## Prochaine étape
 
-Déployer le serveur, relier l'iPhone à la version de test, lancer la comparaison avec et sans IA, puis régler modèles et effort. La version de test démarre avec la tournée d'origine et le bilan du lundi : la progression du téléphone reste dans la version principale, qui n'a pas d'export.
+Saisir les deux secrets, relier l'iPhone à la version de test, lancer la comparaison avec et sans IA, puis régler modèles et effort. La version de test démarre avec la tournée d'origine et le bilan du lundi : la progression du téléphone reste dans la version principale, qui n'a pas d'export.

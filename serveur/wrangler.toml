@@ -5,15 +5,13 @@ main = "src/index.js"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 keep_vars = true
+workers_dev = true
+preview_urls = false
 
-# Version de test de l'app, servie à la même adresse. Régénérée à chaque déploiement.
+# Version de test de l'app, servie à la même adresse. Régénérée à chaque déploiement et incluse dans le serveur (public/app.mjs) :
+# l'envoi de fichiers séparés de Cloudflare ne fonctionne pas avec le jeton gardé par le formulaire sécurisé.
 [build]
 command = "node preparer.mjs"
-
-[assets]
-directory = "./public"
-binding = "APP"
-run_worker_first = ["/etat", "/appareil", "/decision", "/copie"]
 
 [vars]
 ORIGINE = "https://luckyornot67.github.io"
