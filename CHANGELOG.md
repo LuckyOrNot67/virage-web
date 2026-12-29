@@ -4,10 +4,11 @@ Format : date, ce qui change pour l'utilisateur, notes techniques, migration év
 
 ## 29 décembre 2026 — position en continu
 
-- La position est redemandée toutes les 20 secondes quand l'app est ouverte, et dès qu'on y revient.
+- Position redemandée toutes les 5 secondes quand l'app est ouverte, et dès qu'on y revient. Le temps de trajet défile en route.
 - Après une validation, la suite part de la position réelle, plus de l'établissement.
-- La voiture supposée suit les déplacements en voiture ; bouton « J'y suis déjà » si l'app la croit plus loin.
-- Technique : clé locale `virage-position` ajoutée, champ `anchorA` ajouté aux sessions. Pas de migration.
+- Plus aucune question ni bandeau sur la voiture : l'app estime seule, sans déduire un stationnement d'un arrêt.
+- « Tu es sur place » à l'arrivée ; rappel d'un établissement quitté sans validation.
+- Technique : clé locale `virage-position` ajoutée, champs `anchorA` et `aPied` ajoutés aux sessions. Pas de migration.
 
 ## 29 décembre 2026 — zone par zone
 

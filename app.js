@@ -184,7 +184,7 @@ function tick(){
   const next=pending()[0]
   if(next&&band.dataset.point&&+band.dataset.point!==next.id&&!modal.open&&!swipe){render();return}
   if(next){
-   const h=tripSummary(next);band.dataset.point=next.id
+   const h=tripSummary(next);band.dataset.point=next.id;band.classList.toggle('ici',surPlace(next))
    if(band.innerHTML!==h&&band.dataset.h!==h){band.dataset.h=h;band.innerHTML=h;fitHome()}
   }
  }
@@ -201,17 +201,16 @@ function conclure(id,state,memo='',{reste=[]}={}){
  if(!p||p.status!=='À faire')return false
  const cross=p.day!==d,prevu=(s.ordre||[])[0],hors=s.state==='on'&&prevu!=null&&prevu!==id
  const ici=d===shiftDay&&fresh(),xy=d===shiftDay?positionConnue(s):geo(point(s.anchor)||{})||null
- s.avant={id,anchor:s.anchor,voiture:s.voiture,voitureSure:s.voitureSure,voitureDoute:s.voitureDoute,enMain:s.enMain,ordre:s.ordre?.slice(),later:Object.fromEntries(pts.filter(q=>q.later>0).map(q=>[q.id,q.later])),avance:p.avance}
+ s.avant={id,anchor:s.anchor,voiture:s.voiture,voitureSure:s.voitureSure,voitureDoute:s.voitureDoute,aPied:s.aPied,enMain:s.enMain,ordre:s.ordre?.slice(),later:Object.fromEntries(pts.filter(q=>q.later>0).map(q=>[q.id,q.later])),avance:p.avance}
  if(cross){p.plannedDay=p.day;p.day=d}
  for(const o of pts)if(o.day===d&&o.later>0)o.later--
  const place=TR.noeuds['P:'+p.park]||null,plein=s.portes||Moteur.SANS_LIMITE,panier=p.facing!=='Non'&&!s.sansPanier,main=s.enMain??plein
  const j=Moteur.trajet(xy,voitureConnue(s,xy),geo(p),{place,panier:panier&&main<1})
- // Une place confirmée n'est jamais remplacée par une supposition : l'app pose la question, sauf si tu es parti en voiture vers ce point.
- if(j.mode==='voiture'&&s.voitureSure&&!(s.enVoiture&&s.enRoute===id))s.voitureDoute={id}
  // Validé après coup, déjà loin de l'établissement : la voiture n'y est pas restée.
- else if(j.mode==='voiture'&&ici&&dist(ici,geo(p))>.4&&!(s.enVoiture&&s.enRoute===id)){if(s.voiture&&dist(ici,s.voiture)>.4){s.voitureAvant=s.voiture;delete s.voiture}}
+ if(j.mode==='voiture'&&ici&&dist(ici,geo(p))>.4&&!(s.enVoiture&&s.enRoute===id)){if(s.voiture&&dist(ici,s.voiture)>.4){s.voitureAvant=s.voiture;delete s.voiture}}
  else if(j.mode==='voiture'){s.voitureAvant=s.voiture;s.voiture=j.voiture;s.voitureSure=false;delete s.voitureDoute}
- else if(j.mode==='pied'&&!s.voiture&&j.voiture)s.voiture=j.voiture
+ else if(j.mode==='pied'&&!voitureConnue(s,xy)&&j.voiture){s.voiture=j.voiture;s.voitureSure=false}
+ if(!ici||dist(ici,geo(p))<=.4)s.aPied=true
  if(panier&&state!=='Fermé'){const n=(j.mode==='voiture'||j.materiel?plein:main)-1;if(s.portes)s.enMain=Math.max(0,n);else delete s.enMain}
  delete s.enRoute;delete s.enVoiture;delete s.repere;delete p.avance;delete p.motif
  s.ordre=(s.ordre||[]).filter(x=>x!==id);s.pin=s.ordre[0];s.anchor=id;lastWatch=0;routeCache=null
@@ -233,7 +232,7 @@ function annulerDernier(id){
  const s=session(),v=s.avant,p=point(id)
  if(!v||v.id!==id||p.status==='À faire')return toast('Annulation impossible · utilise la liste')
  remettre(p,'Annulation')
- s.anchor=v.anchor;for(const k of ['voiture','voitureSure','voitureDoute','enMain'])if(v[k]===undefined)delete s[k];else s[k]=v[k];s.ordre=v.ordre;if(v.avance)p.avance=true
+ s.anchor=v.anchor;for(const k of ['voiture','voitureSure','voitureDoute','aPied','enMain'])if(v[k]===undefined)delete s[k];else s[k]=v[k];s.ordre=v.ordre;if(v.avance)p.avance=true
  for(const [k,n] of Object.entries(v.later))point(+k).later=n
  delete s.avant;save();finish(p.name+' · remis à faire');evenement('VALIDATION')
 }
@@ -366,38 +365,15 @@ function home(a,p,n){
  if(running&&!p&&waiting().length){
  $('view').innerHTML='<div class="home">'+top+waitingView()+'<button class="flat wide" onclick="endShift()">Terminer le shift</button></div>';return
  }
- if(running&&p)html='<div class="tripStart" id="tripStart">'+tripSummary(p)+'</div><div class="pad">'+brief(p)+'</div>'
+ if(running&&p)html='<div class="tripStart'+(surPlace(p)?' ici':'')+'" id="tripStart">'+tripSummary(p)+'</div><div class="pad">'+brief(p)+'</div>'
  else {
  let title=pause?'En pause':ended?'Shift terminé':running?'Tournée parcourue':'Tournée de Liège'
  let action=pause||ended?'Reprendre le shift':'Démarrer le shift'
  html='<div class="pad intro"><h2>'+title+'</h2><p class="thin">'+(pause?'Le chrono est arrêté. ':ended&&s.begin?'Temps travaillé · '+duration(s)+' · ':'')+pending().length+' arrêt(s) à faire</p>'+(!running&&(!ended||p||waiting().length)?'<button class="wide primary" onclick="shift(\'on\')">'+action+'</button>':'')+(ended||running?'<button class="wide" onclick="go(day,2)">Voir le récap</button>':'')+(!running&&!pause?'<button class="flat wide" onclick="pickDay()">Changer de journée</button>':'')+'</div>'
  }
- $('view').innerHTML='<div class="home">'+top+(running?questionVoiture():'')+(running&&p?bandeauProche():'')+bandeauVersion()+'<section class="card'+(running&&p?' arret':'')+'">'+html+'</section>'+ '<div class="footOps">'+(running?'<button class="flat" onclick="maSituation()">Voiture · matériel · fin</button>':'')+(running||pause?'<button class="flat" onclick="endShift()">Terminer le shift</button>':'')+'</div><small class="locState">'+(running?sourceLabel():'')+'</small>'+'</div>'
+ $('view').innerHTML='<div class="home">'+top+(running?bandeauIci():'')+(running&&p?bandeauProche():'')+bandeauVersion()+'<section class="card'+(running&&p?' arret':'')+'">'+html+'</section>'+ '<div class="footOps">'+(running?'<button class="flat" onclick="maSituation()">Voiture · matériel · fin</button>':'')+(running||pause?'<button class="flat" onclick="endShift()">Terminer le shift</button>':'')+'</div><small class="locState">'+(running?sourceLabel():'')+'</small>'+'</div>'
 }
-// Une seule touche pour lever le doute ; sans réponse, la place confirmée reste.
-function questionVoiture(){
- const d=session().voitureDoute,p=d&&point(d.id)
- if(!p&&!d?.roule){
-  // L'app croit la voiture plus loin : une touche suffit si tu y es déjà.
-  const c=plan()?.result[0];if(c?.mode!=='voiture'||c.retour<3)return ''
-  return '<div class="question" role="group" aria-label="Voiture"><span>Voiture à '+dureeTexte(c.retour)+' à pied ?</span><button class="primary" onclick="aLaVoiture()">J’y suis déjà</button></div>'
- }
- if(d.roule)return '<div class="question" role="group" aria-label="Où est la voiture ?"><span>Tu roules avec ta voiture ?</span><button class="primary" onclick="voitureIci(true)">Oui</button><button onclick="voitureIci(false)">Non</button></div>'
- return '<div class="question" role="group" aria-label="Où est la voiture ?"><span>Voiture déplacée vers '+esc(p.name)+' ?</span><button class="primary" onclick="voitureIci(true)">Oui</button><button onclick="voitureIci(false)">Non</button></div>'
-}
-function voitureIci(oui){
- const s=session(),p=point(s.voitureDoute?.id),roule=s.voitureDoute?.roule;delete s.voitureDoute
- if(roule){if(oui)return aLaVoiture();refusRoule=Date.now()}
- if(oui&&p){s.voitureAvant=s.voiture;s.voiture=fresh()&&dist(fresh(),geo(p))<.4?fresh():geo(p);s.voitureSure=true;s.voitureA=clock();save();recalculer('Recalculé depuis la voiture',{fort:true});evenement('VOITURE')}
- save();routeCache=null;render();toast(oui?'Voiture enregistrée ici':'Place de la voiture gardée')
-}
-// Tu es à la voiture, prêt à repartir : elle te suit ensuite jusqu'au prochain arrêt.
-function aLaVoiture(){
- const s=session(),xy=fresh();s.voitureAvant=s.voiture;if(xy)s.voiture=xy;else delete s.voiture
- s.voitureSure=false;delete s.voitureDoute;delete s.enMain;save();routeCache=null
- recalculer('Recalculé depuis la voiture',{fort:true});evenement('VOITURE');render();toast('Départ depuis la voiture')
-}
-function reprendreVoiture(){const s=session();s.voitureAvant=s.voiture;delete s.voiture;delete s.voitureDoute;s.voitureSure=false;delete s.enMain;save();recalculer('Voiture reprise',{fort:true});evenement('VOITURE');finish('Voiture reprise · suite recalculée')}
+function reprendreVoiture(){const s=session();s.voitureAvant=s.voiture;delete s.voiture;delete s.aPied;delete s.voitureDoute;s.voitureSure=false;delete s.enMain;save();recalculer('Voiture reprise',{fort:true});evenement('VOITURE');finish('Voiture reprise · suite recalculée')}
 // Le matériel est dans la voiture : le prochain arrêt avec panier passe par elle.
 function allerMateriel(){session().enMain=0;save();recalculer('Passage par la voiture pour les paniers',{fort:true});evenement('MATERIEL');finish('Passage par la voiture ajouté avant le prochain panier')}
 let proches=[],prochesCle=''

@@ -202,11 +202,11 @@ await Promise.all([
     return p.evaluate(() => !!fresh() && plan().missed.length === 0)
   }),
   // ---- Voiture, trajets, matériel ----
-  check('Écoute GPS figée : l’app redemande la position toutes les 20 secondes', async () => {
+  check('Écoute GPS figée : l’app redemande la position toutes les 5 secondes', async () => {
     const p = await open(T10); await start(p)
     await p.evaluate(() => { navigator.geolocation.clearWatch(watch); navigator.geolocation.watchPosition = () => 0; window.gpsXY = [50.6241, 5.5667]; window.gpsDemandes = 0 })
-    await p.clock.runFor(65000)
-    return p.evaluate(() => gpsDemandes >= 2 && dist(plan().S.xy, [50.6241, 5.5667]) < .05 && Date.now() - fix.at < 30000)
+    await p.clock.runFor(21000)
+    return p.evaluate(() => gpsDemandes >= 3 && dist(plan().S.xy, [50.6241, 5.5667]) < .05 && Date.now() - fix.at < 11000)
   }),
   check('Après validation : la suite part de ta position, pas de l’établissement', async () => {
     const p = await open(T10); await start(p); await validate(p, 8); await p.clock.runFor(200)
@@ -223,34 +223,55 @@ await Promise.all([
       s.voiture = A; s.voitureSure = false; jalon = { xy: A, at: t - 600000 }; mouvement({ xy: B, at: t, acc: 10 }); if (dist(s.voiture, B) > .01) return false
       jalon = { xy: B, at: t }; mouvement({ xy: C, at: t + 480000, acc: 10 }); return dist(s.voiture, B) < .01 })
   }),
-  check('Voiture confirmée : si tu roules, l’app demande avant de la déplacer', async () => {
+  check('Aucune question sur la voiture : à plus de 15 min à pied, elle est avec toi', async () => {
     const p = await open(T10); await start(p)
-    const v = await p.evaluate(() => { gareIci(); const v = session().voiture.join(); jalon = { xy: [50.6241, 5.5667], at: Date.now() - 300000 }; session().voiture = [50.6241, 5.5667]; mouvement({ ...fix, at: Date.now() }); render(); return session().voiture.join() })
-    if (v !== '50.6241,5.5667' || !/Tu roules/.test(await p.innerText('#view'))) return false
-    await p.click('.question button:has-text("Oui")'); return p.evaluate(() => dist(session().voiture, fresh()) < .01 && !session().voitureDoute)
+    await p.evaluate(() => { const s = session(); s.voiture = [50.6241, 5.5667]; s.voitureSure = true; s.voitureDoute = { id: 24 }; routeCache = null; render() })
+    if (await p.locator('.question').count() || /J’y suis déjà|à pied \?/.test(await p.innerText('#view'))) return false
+    return p.evaluate(() => plan().S.voiture === null && plan().result[0].retour === 0)
   }),
-  check('« J’y suis déjà » : plus de marche fantôme vers la voiture', async () => {
+  check('À pied entre deux voisins : la voiture reste où elle est garée', async () => {
     const p = await open(T10); await start(p)
-    await p.evaluate(() => { const s = session(); s.voiture = [50.6385, 5.5680]; s.voitureSure = false; s.ordre = [8, ...s.ordre.filter(x => x !== 8)]; s.enRoute = 8; routeCache = null; render() })
-    const avant = await p.evaluate(() => plan().result[0].drive); await p.click('text=J’y suis déjà')
-    return p.evaluate(a => session().voiture && plan().result[0].retour <= 1 && (plan().result[0].p.id !== 8 || plan().result[0].drive < a), avant)
+    return p.evaluate(() => { const s = session(), t = Date.now(), A = [50.6451, 5.5734]; s.voiture = A; s.voitureSure = false; s.aPied = true; jalon = { xy: A, at: t }
+      for (let i = 1; i <= 60; i++) mouvement({ xy: [A[0] - i * .00006, A[1]], at: t + i * 5000, acc: 8 }, 1.3)
+      const B = [A[0] - .0036, A[1]]; fix = { xy: B, at: Date.now(), acc: 8 }; routeCache = null; return s.voiture === A && plan().S.voiture === A && Moteur.pied(B, A) > 2 })
   }),
-  check('Voiture confirmée : jamais effacée par la distance', async () => {
-    const p = await open(T10, { xy: [50.6457, 5.5796] }); await start(p)
-    return p.evaluate(() => { gareIci(); const v = session().voiture.join(); fix = { xy: [50.6241, 5.5667], at: Date.now(), acc: 9 }; routeCache = null; const loin = plan().S.voiture?.join() === v
-      fix = null; for (const id of [28, 13, 8]) { point(id).status = 'À faire'; conclure(id, 'Validé') }
-      return loin && session().voitureSure && session().voiture.join() === v && plan().S.voiture?.join() === v })
+  check('Embouteillage : arrêté cinq minutes puis au pas, la voiture reste avec toi', async () => {
+    const p = await open(T10); await start(p)
+    return p.evaluate(() => { const s = session(), t = Date.now(), A = [50.6330, 5.6100]; delete s.aPied; voitureSuit(A); jalon = { xy: A, at: t }
+      const f = (i, x) => { fix = { xy: [A[0] + x, A[1]], at: t + i * 5000, acc: 8 }; allure = x ? 1 : 0; mouvement(fix, allure); presence() }
+      for (let i = 1; i <= 60; i++) f(i, 0); for (let i = 1; i <= 60; i++) f(60 + i, i * .00006)
+      fix.at = Date.now(); routeCache = null; return !s.aPied && plan().S.voiture === null && plan().result[0].retour === 0 })
+  }),
+  check('Garé, vu à un établissement, puis à pied : la marche de retour est estimée', async () => {
+    const p = await open(T10); await start(p)
+    return p.evaluate(() => { const s = session(), q = geo(point(8)), A = [q[0] + .002, q[1]]; voitureSuit(A); if (voitureConnue(s, q)) return false; fix = { xy: q, at: Date.now(), acc: 8 }; allure = 0; presence(); return s.aPied && voitureConnue(s, q) === A })
+  }),
+  check('App fermée pendant la route : à l’arrivée, la voiture est garée là', async () => {
+    const p = await open(T10); await start(p)
+    return p.evaluate(() => { const s = session(), q = geo(point(8)), pres = [q[0] + .0008, q[1]]; s.voiture = [q[0] + .008, q[1]]; vu.auto = 8; jalon = { xy: s.voiture, at: Date.now() - 900000 }; mouvement({ xy: pres, at: Date.now(), acc: 10 }); return s.voiture === pres && !vu.auto })
+  }),
+  check('Arrivée : « Tu es sur place », sans rien valider', async () => {
+    const p = await open(T10); await start(p)
+    await p.evaluate(() => { window.gpsXY = geo(point(pending()[0].id)); navigator.geolocation.clearWatch(watch); navigator.geolocation.watchPosition = () => 0 }); await p.clock.runFor(12000)
+    return /Tu es sur place/.test(await p.innerText('#tripStart')) && p.evaluate(() => pts.every(q => q.day !== 1 || q.status === 'À faire'))
+  }),
+  check('À un autre établissement : proposé ; quitté sans valider : rappelé ; en voiture : rien', async () => {
+    const p = await open(T10); await start(p)
+    const r = await p.evaluate(() => { const s = session(), a = 8; s.ordre = [2, ...s.ordre.filter(x => x !== 2)]; const f = (xy, at) => { fix = { xy, at, acc: 8 }; routeCache = null; presence(); return bandeauIci() }
+      allure = 10; const roule = f(geo(point(a)), Date.now()); allure = 0; const la = f(geo(point(a)), Date.now()); vu.passes[a].debut -= 90000
+      const loin = f([geo(point(a))[0] + .004, geo(point(a))[1] + .004], Date.now()); return [roule, la, loin] })
+    return !/n° ?8|Switch/.test(r[0]) && /Tu es à.*validatePoint|validatePoint\(8\).*Tu es à/.test(r[1]) && /validatePoint\(8\).*Passé à/.test(r[2])
+  }),
+  check('Plusieurs points validés d’un coup : aucun point perdu, voiture cohérente', async () => {
+    const p = await open(T10); await start(p); const l = await p.evaluate(() => session().ordre.slice(0, 4)); for (const id of l) await validate(p, id); await p.clock.runFor(2000)
+    return p.evaluate(l => l.every(id => point(id).status === 'Validé') && dist(plan().S.xy, fresh()) < .01 && plan().missed.length === 0 && plan().result[0].retour <= 15, l)
+  }),
+  check('Suivi GPS : aucun appel à l’IA quand seule la position change', async () => {
+    let n = 0; const p = await open(T10, { ia: () => { n++; return null } }); await start(p); await p.clock.runFor(5000); const avant = n; await p.clock.runFor(50000); return n === avant
   }),
   check('Place supposée : oubliée si tu es loin', async () => {
     const p = await open(T10); await start(p)
     return p.evaluate(() => { const s = session(); s.voiture = [50.6241, 5.5667]; s.voitureSure = false; routeCache = null; return plan().S.voiture === null })
-  }),
-  check('Doute sur la voiture : une question, Non la garde, Oui la déplace', async () => {
-    const p = await open(T10, { xy: [50.6457, 5.5796] }); await start(p); const v = await p.evaluate(() => { gareIci(); return session().voiture.join() })
-    await validate(p, 8); if (!/Voiture déplacée vers Switch/.test(await p.innerText('#view'))) return false
-    await p.click('.question button:has-text("Non")'); if (await p.evaluate(() => session().voiture.join()) !== v) return false
-    await validate(p, 13); await p.click('.question button:has-text("Oui")')
-    return p.evaluate(v => session().voiture.join() !== v && session().voitureSure && !session().voitureDoute, v)
   }),
   check('Waze vers un arrêt en voiture : la voiture suit, sans question', async () => {
     const p = await open(T10, { xy: [50.6457, 5.5796] }); await start(p)
@@ -324,8 +345,8 @@ await Promise.all([
   }),
   check('Petits écrans : aucun bouton rétréci, actions toujours visibles', async () => {
     for (const [width, height] of [[320, 454], [320, 568], [375, 553], [375, 667], [390, 664], [390, 844]]) {
-      const p = await open(T10); await p.setViewportSize({ width, height }); await start(p); await p.evaluate(() => { const s = session(); s.ordre = [18, ...s.ordre.filter(x => x !== 18)]; s.voitureSure = true; s.voiture = [50.6457, 5.5796]; s.voitureDoute = { id: 24 }; save(); render() })
-      const pb = await p.evaluate(() => { const nav = document.querySelector('nav').getBoundingClientRect().top, l = [...document.querySelectorAll('.cmd button,.cmd a,.question button')].map(e => [e.textContent.trim(), e.getBoundingClientRect()]); if (l.length < 7) return 'manque'
+      const p = await open(T10); await p.setViewportSize({ width, height }); await start(p); await p.evaluate(() => { const s = session(); s.ordre = [18, ...s.ordre.filter(x => x !== 18)]; s.voitureSure = true; s.voiture = [50.6457, 5.5796]; s.voitureDoute = { id: 24 }; vu = { ...vu, passes: { 24: { debut: Date.now() - 200000, fin: Date.now() - 60000 } } }; save(); render() })
+      const pb = await p.evaluate(() => { const nav = document.querySelector('nav').getBoundingClientRect().top, l = [...document.querySelectorAll('.cmd button,.cmd a,.proche')].map(e => [e.textContent.trim(), e.getBoundingClientRect()]); if (l.length < 6 || !document.querySelector('.proche')) return 'manque'
         const x = l.find(([, r]) => r.height < 43.5 || r.width < 44 || r.bottom > nav + 1 || r.right > innerWidth); if (x) return x[0] + ' ' + Math.round(x[1].height) + ' ' + Math.round(x[1].bottom) + '/' + nav
         return document.documentElement.scrollWidth > innerWidth ? 'déborde' : '' })
       await p.context().close(); if (pb) throw Error(width + '×' + height + ' ' + pb)

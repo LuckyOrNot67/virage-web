@@ -57,6 +57,16 @@ async function completerTrajets(){
  trajetsEnCours=false
 }
 function fresh(){return fix&&Date.now()-fix.at<90000&&day===shiftDay?fix.xy:null}
+// Nouvelle position : seuls les chiffres changent. L'écran n'est redessiné que si l'arrêt ou un bandeau change, pour ne jamais perdre une touche.
+let vuEcran=''
+function actualiser(){
+ routeCache=null;noterRoute()
+ if(modal.open||swipe)return
+ if(page===1)return render()
+ if(page!==0)return tick()
+ const k=(pending()[0]?.id||'')+bandeauIci()+gpsMsg
+ if(k!==vuEcran){vuEcran=k;render()}else tick()
+}
 function refreshRoute(){
  routeCache=null
  if(modal.open||swipe)return
@@ -79,7 +89,7 @@ function connect(){
  ecouter()
 }
 const GPS_OPTIONS={enableHighAccuracy:true,maximumAge:0,timeout:15000}
-let ecouteDepuis=0
+let ecouteDepuis=0,gpsDemande=0,allure=0
 function ecouter(){
  const token=generation;ecouteDepuis=Date.now()
  try{
@@ -91,9 +101,12 @@ function positionLue(r,token){
  if(token!==generation)return
  if(r.coords.accuracy>160){if(!fresh())gpsMsg='Signal imprécis';refreshRoute();return}
  if(fix&&r.timestamp<fix.at)return
+ const avant=fix
  fix={xy:[r.coords.latitude,r.coords.longitude],at:r.timestamp,acc:Math.round(r.coords.accuracy)}
- gpsMsg='';mouvement(fix,r.coords.speed);retenir(fix);positionRecue(fix.xy)
- if(Date.now()-lastWatch>6000){lastWatch=Date.now();refreshRoute()}
+ const dt=avant?(fix.at-avant.at)/1000:0
+ allure=r.coords.speed>=0&&r.coords.speed!=null?r.coords.speed:dt>3&&dt<60?dist(avant.xy,fix.xy)*1000/dt:0
+ gpsMsg='';mouvement(fix,r.coords.speed);presence();retenir(fix);positionRecue(fix.xy)
+ if(Date.now()-lastWatch>3000){lastWatch=Date.now();actualiser()}
 }
 // Un signal manqué n'efface pas la dernière position : seul un refus la retire.
 function positionRatee(e,token){
@@ -104,15 +117,17 @@ function positionRatee(e,token){
 // L'iPhone n'envoie plus rien quand on ne bouge pas, et fige parfois l'écoute : l'app redemande elle-même.
 function demanderPosition(){
  if(document.hidden||!db.gpsEnabled||session().state!=='on'||gpsMsg==='Accès GPS refusé'||!navigator.geolocation)return
- const age=fix?Date.now()-fix.at:Infinity,token=generation;if(age<15000)return
- if(age>60000&&Date.now()-ecouteDepuis>60000)ecouter()
- try{navigator.geolocation.getCurrentPosition?.(r=>positionLue(r,token),e=>positionRatee(e,token),GPS_OPTIONS)}catch{}
+ const age=fix?Date.now()-fix.at:Infinity,token=generation;if(age<4000||Date.now()-gpsDemande<15000)return
+ if(age>30000&&Date.now()-ecouteDepuis>30000)ecouter()
+ gpsDemande=Date.now()
+ try{navigator.geolocation.getCurrentPosition?.(r=>{gpsDemande=0;positionLue(r,token)},e=>{gpsDemande=0;positionRatee(e,token)},GPS_OPTIONS)}catch{gpsDemande=0}
 }
-setInterval(demanderPosition,20000)
+// Tout se passe sur le téléphone : aucun appel à l'IA, aucun crédit.
+setInterval(demanderPosition,5000)
 // Dernière position vue, gardée sur ce téléphone seulement : elle n'entre ni dans les copies ni dans l'export.
 let vu=null
 try{vu=JSON.parse(localStorage.getItem('virage-position')||'null')}catch{}
-function retenir(f){vu={xy:f.xy,at:f.at};try{localStorage.setItem('virage-position',JSON.stringify(vu))}catch{}}
+function retenir(f){vu={...vu,xy:f.xy,at:f.at};try{localStorage.setItem('virage-position',JSON.stringify(vu))}catch{}}
 // Position actuelle, sinon la dernière vue si elle est plus récente que le dernier point fait, sinon ce point.
 function positionConnue(s){
  if(fresh())return fresh()
@@ -120,21 +135,45 @@ function positionConnue(s){
  const a=point(s.anchor);return a&&geo(a)||null
 }
 // Trop rapide pour être à pied : la voiture est avec toi. Fonctionne aussi au retour de Waze, en comparant avec la dernière position vue.
-let jalon=null,refusRoule=0
+let jalon=null
 function mouvement(f,vitesse){
  if(f.acc>80)return
  jalon??=vu&&Date.now()-vu.at<7200000?vu:null
  if(!jalon){jalon=f;return}
- const k=dist(jalon.xy,f.xy),h=(f.at-jalon.at)/3600000,roule=vitesse>6||(k>=.5&&h>0&&k/h>9)
+ const k=dist(jalon.xy,f.xy),h=(f.at-jalon.at)/3600000,roule=vitesse>6||(k>=.35&&h>0&&k/h>8.5)
  if(roule){jalon=f;voitureSuit(f.xy)}
- else if(k>=.5||h>.05)jalon=f
+ else if(k>=.35||h>.05)jalon=f
+ // Arrivé à un arrêt prévu en voiture, app fermée pendant la route : elle n'est plus à l'arrêt précédent.
+ const p=point(vu?.auto),s=session()
+ if(p&&dist(f.xy,geo(p))<.3){delete vu.auto;if(!s.voiture||dist(s.voiture,geo(p))>.7)voitureSuit(f.xy)}
 }
 function voitureSuit(xy){
  const s=session();if(s.state!=='on')return
- // Place confirmée : l'app demande, sauf si tu as lancé la navigation en voiture.
- if(s.voiture&&s.voitureSure&&!s.enVoiture){if(!s.voitureDoute&&Date.now()-refusRoule>1200000&&dist(s.voiture,xy)>.3){s.voitureDoute={roule:true};save()}return}
- s.voiture=xy;s.voitureSure=false;delete s.voitureDoute;routeCache=null;save()
+ s.voiture=xy;s.voitureSure=false;delete s.aPied;delete s.voitureDoute;routeCache=null;save()
 }
+// Le prochain arrêt se fait en voiture : retenu, pour ne pas la croire restée à l'arrêt précédent.
+function noterRoute(){
+ const c=session().state==='on'&&!locating()&&plan()?.result[0];if(!c||!vu)return
+ if(c.mode==='voiture')vu.auto=c.p.id;else if(vu.auto&&vu.auto!==c.p.id)delete vu.auto
+}
+// ---- Arrivée à un établissement : signalée, jamais validée toute seule ----
+// Plus aucun signal depuis quelques secondes : le téléphone ne bouge plus.
+const surPlace=p=>!!(p&&fresh()&&fix.acc<=80&&(allure<3||Date.now()-fix.at>7000)&&geo(p)&&dist(fix.xy,geo(p))<=.08+Math.min(fix.acc,40)/1000)
+const aFaireIci=()=>pts.filter(p=>p.day===shiftDay&&p.status==='À faire')
+function presence(){
+ vu??={};const l=vu.passes??={}
+ const s=session();if(s.voiture&&!s.aPied&&pts.some(p=>p.day===shiftDay&&surPlace(p))){s.aPied=true;save()}
+ for(const p of aFaireIci())if(surPlace(p)){const x=l[p.id];if(x&&Date.now()-x.fin<900000)x.fin=Date.now();else l[p.id]={debut:Date.now(),fin:Date.now()}}
+ for(const id in l)if(Date.now()-l[id].fin>5400000||point(+id)?.status!=='À faire')delete l[id]
+}
+// Un autre établissement que l'arrêt affiché : celui où tu es, sinon celui où tu es resté au moins une minute sans valider.
+function bandeauIci(){
+ if(session().state!=='on'||!fresh())return ''
+ const suite=pending()[0]?.id,l=aFaireIci(),ici=l.filter(p=>p.id!==suite&&surPlace(p)).sort((a,b)=>dist(fix.xy,geo(a))-dist(fix.xy,geo(b)))[0]
+ const passe=ici?null:l.filter(p=>{const x=vu?.passes?.[p.id];return x&&!surPlace(p)&&x.fin-x.debut>=60000}).sort((a,b)=>vu.passes[b.id].fin-vu.passes[a.id].fin)[0],p=ici||passe
+ return p?'<button class="proche" onclick="validatePoint('+p.id+')">'+I('ok')+'<span>'+(ici?'Tu es à : ':'Passé à '+hm(minuteDe(vu.passes[p.id].fin))+' : ')+'<b>'+esc(p.name)+'</b></span><b>Valider</b></button>':''
+}
+const minuteDe=t=>{const [h,m]=new Date(t).toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels'}).split(':');return h*60+ +m}
 function gpsSwitch(){
  db.gpsEnabled=!db.gpsEnabled;save();connect();render()
 }
@@ -157,9 +196,11 @@ function slot(p,t){
  const c=Moteur.creneau(auMoteur(p,p.day??shiftDay),t)
  return c?{m:c.m,end:c.fin,wait:c.attente}:{m:t,end:0,wait:0}
 }
-// Un stationnement confirmé reste, quelle que soit la distance : seule une action de ta part le déplace.
-// Une place seulement supposée par l'app n'est plus crue si tu es à plus de 1,2 km.
-const voitureConnue=(s,xy)=>!s.voiture?null:s.voitureSure||!xy||dist(s.voiture,xy)<=1.2?s.voiture:null
+// L'app ne cherche pas à savoir quand tu te gares : un arrêt sur la route peut être un embouteillage.
+// La marche vers la voiture ne compte que si tu l'as enregistrée, ou si tu as été vu à un établissement depuis le dernier trajet rapide.
+// À plus d'un quart d'heure de marche, l'estimation n'est plus crue : tu es revenu en voiture. L'app ne demande jamais.
+const voitureConnue=(s,xy)=>!s.voiture||!(s.voitureSure||s.aPied)?null:!xy||Moteur.pied(xy,s.voiture)<=MARCHE_CREDIBLE?s.voiture:null
+const MARCHE_CREDIBLE=15
 function situation(d=shiftDay,points){
  const s=session(d),live=d===shiftDay&&s.state,ancre=point(s.anchor)
  const xy=d===shiftDay?positionConnue(s):(ancre&&geo(ancre))||null
@@ -350,8 +391,9 @@ function tripSummary(p){
   const msg=c&&r.S.xy?'Adresse à vérifier':gpsMsg||(!db.gpsEnabled?'GPS désactivé':'En attente du GPS')
   return '<b>'+esc(msg)+'</b><small>Passage prévu vers '+(c?hm(c.m):esc(p.time))+' · durée du trajet indisponible</small>'
  }
+ if(surPlace(p))return '<div class="row"><b>'+I('ok')+' Tu es sur place</b><strong>'+clock()+'</strong></div><small>Valide quand c’est fait</small>'
  const delta=c.m-plannedMinute(p)
- const note=c.wait?'Passage à '+hm(c.m):c.marge<20?'Ferme à '+hm(c.end):c.materiel&&c.walk?'Panier à reprendre · '+dureeTexte(c.retour)+' jusqu’à la voiture':c.parking?(c.retour>1?dureeTexte(c.retour)+' jusqu’à la voiture · ':'')+'stationnement inclus':'Prévu à '+hm(plannedMinute(p))
+ const note=c.wait?'Passage à '+hm(c.m):c.marge<20?'Ferme à '+hm(c.end):c.materiel&&c.walk?'Panier à reprendre · '+dureeTexte(c.retour)+' jusqu’à la voiture':c.parking?(c.retour>1?'voiture à ≈ '+dureeTexte(c.retour)+' · ':'')+'dont '+c.parking+' min pour se garer':'Prévu à '+hm(plannedMinute(p))
  return '<div class="row"><b>'+travelText(c)+'</b><strong class="'+(delta>0?'late':delta<0?'early':'')+'">Arrivée '+hm(c.arrival)+'</strong></div><small>'+note+(delta?' · '+dureeTexte(Math.abs(delta))+' '+(delta>0?'de retard':'d’avance'):' · à l’heure')+'</small>'
 }
 function finTexte(){
@@ -412,5 +454,5 @@ function fitHome(){
 }
 window.addEventListener('resize',fitHome)
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden&&session().state==='on'){if(db.gpsEnabled){if(gpsMsg==='Accès GPS refusé'||watch===null)connect();else{ecouter();demanderPosition()}}refreshRoute()}
+ if(!document.hidden&&session().state==='on'){if(db.gpsEnabled){gpsDemande=0;if(gpsMsg==='Accès GPS refusé'||watch===null)connect();else{ecouter();demanderPosition()}}refreshRoute()}
 })

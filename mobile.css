@@ -195,6 +195,7 @@ main:has(.leg){padding-top:16px}
 .screenHome .launch{margin-top:0}
 @media(max-height:700px){.screenHome main:has(.launch){padding-top:6px}}
 .tripStart{background:#eaf1ff;padding:14px 18px;color:#143995;font-size:16px}
+.tripStart.ici{background:#d5f3e3;color:#075f43}.tripStart.ici small{color:#075f43}.tripStart.ici svg{vertical-align:-4px}
 .tripStart strong{font-size:19px;letter-spacing:-.4px}
 .tripStart small{display:block;color:#415374;margin-top:3px}
 @media(max-width:390px){.tripStart{font-size:14px;padding:10px 12px}.tripStart strong{font-size:16px}.tripStart .row{gap:4px}}

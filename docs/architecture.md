@@ -43,7 +43,7 @@ Secteurs : calcul interne, jamais affiché. Les arrêts proches à pied (18 min 
 
 ## Voiture et matériel
 
-`voitureSure` indique une place confirmée par l'utilisateur. Elle n'est jamais effacée ni remplacée par une supposition ; en cas de doute, l'app pose une question à deux boutons. Une place supposée est oubliée au-delà de 1,2 km. `portes` (paniers portés à la fois, sans limite par défaut) et `enMain` ajoutent les repassages à la voiture.
+`voitureSure` : place enregistrée avec « Je suis garé ici ». `aPied` : vu à un établissement depuis le dernier trajet rapide, donc marche de retour comptée. Au-delà de 15 min à pied, la place est ignorée. L'app ne pose plus de question (`voitureDoute` est conservé en lecture, sans effet). `portes` (paniers portés à la fois, sans limite par défaut) et `enMain` ajoutent les repassages à la voiture.
 
 ## Plusieurs journées
 

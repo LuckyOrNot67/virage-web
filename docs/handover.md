@@ -16,7 +16,7 @@ Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque 
 - Pas d'assistant de développement dans l'app.
 - Établissements et informations de tournée publics acceptés ; données personnelles privées.
 - N° 11 : garder « F2F noir » et le Full Facing, rattrapage F2F à confirmer.
-- Voiture confirmée : jamais effacée à cause de la distance.
+- Voiture : aucune question, aucune détection de stationnement. Elle est crue avec lui au-delà de 15 min de marche (remplace « jamais effacée à cause de la distance »).
 - Version de test indépendante de la production, puis connexion de l'API.
 - Depuis le 29 décembre 2026, il travaille au quotidien avec la version servie par le serveur, plus avec celle de GitHub Pages. Elle contient donc sa vraie progression : ne jamais la redéployer pendant un shift, garder la même adresse et la même clé de stockage. Badge TEST à retirer.
 - Aucune dépense ni publication sans son accord.

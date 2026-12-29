@@ -72,13 +72,22 @@ Plusieurs créneaux par jour, jours fermés, congés, exceptions, fermeture apr�
 
 ## Voiture et boucles à pied
 
-Privilégier le gratuit et un seul stationnement pour des points à environ 5 minutes à pied. Limiter la marche selon la charge. Enregistrer position, durée maximale, temps restant et matériel. Actions : Je suis garé ici, Retour à la voiture, Je reprends la voiture, Récupérer du matériel. Ne jamais annoncer gratuit sans vérification. Une place confirmée n'est jamais effacée parce que l'utilisateur est loin ; elle ne change que sur son action ou sa réponse. Une place supposée suit l'utilisateur dès qu'il se déplace trop vite pour être à pied, y compris au retour de Waze. Si l'app compte une marche vers la voiture, le bouton « J'y suis déjà » la supprime.
+Privilégier le gratuit et un seul stationnement pour des points à environ 5 minutes à pied. Limiter la marche selon la charge. Enregistrer position, durée maximale, temps restant et matériel. Actions : Je suis garé ici, Retour à la voiture, Je reprends la voiture, Récupérer du matériel. Ne jamais annoncer gratuit sans vérification. 
+
+Voiture, règle du 29 décembre 2026, qui remplace la précédente : l'app ne pose aucune question et n'essaie pas de savoir quand l'utilisateur se gare. Un arrêt sur la route peut être un embouteillage. Elle estime au mieux à partir des ouvertures successives :
+
+- déplacement trop rapide pour être à pied : la voiture est avec lui ;
+- vu ou validé à un établissement depuis ce déplacement : la marche de retour est comptée ;
+- plus de 15 minutes de marche jusqu'à la place retenue : elle n'est plus crue, même enregistrée avec « Je suis garé ici ».
+
 
 ## GPS
 
 Waze et Google Maps naviguent, Virage choisit. Sans GPS : dernière position fiable ou dernier point réalisé. iOS coupe le GPS d'une app web en arrière-plan.
 
-Pendant le shift, app ouverte : écoute continue, et nouvelle demande toutes les 20 secondes si rien n'arrive ; demande immédiate au retour dans l'app. Un signal manqué ne remplace jamais la position par le dernier établissement fait. La dernière position reste sur le téléphone (`virage-position`), hors des copies et de l'export.
+Pendant le shift, app ouverte : écoute continue, et nouvelle demande toutes les 5 secondes si rien n'arrive ; demande immédiate au retour dans l'app. Tout se calcule sur le téléphone, sans appel à l'IA. Un signal manqué ne remplace jamais la position par le dernier établissement fait. La dernière position et les passages repérés restent sur le téléphone (`virage-position`), hors des copies et de l'export.
+
+À un établissement : « Tu es sur place », ou un bandeau pour valider s'il ne s'agit pas de l'arrêt affiché. Resté au moins une minute sans valider : rappel pendant 90 minutes. Jamais de validation automatique. Les points peuvent être validés à la suite, après coup.
 
 ## Liste
 

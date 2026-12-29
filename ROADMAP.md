@@ -17,3 +17,4 @@ B1 à B14 corrigés et testés. L'accueil ne rétrécit plus ; sur les plus peti
 5. Correction des heures de shift, carte dans Trajets, validation séparée de chaque mission.
 6. Plusieurs tournées, synchronisation entre deux appareils, durées apprises.
 7. Commande vocale ou texte.
+8. Tags NFC : scanner le tag d'un établissement pour le valider. À étudier : sur iPhone, un tag ouvre Safari, pas l'app de l'écran d'accueil.
