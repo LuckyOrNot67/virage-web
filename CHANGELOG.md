@@ -7,6 +7,7 @@ Format : date, ce qui change pour l'utilisateur, notes techniques, migration év
 - Position redemandée toutes les 5 secondes quand l'app est ouverte, et dès qu'on y revient. Le temps de trajet défile en route.
 - Après une validation, la suite part de la position réelle, plus de l'établissement.
 - Plus aucune question ni bandeau sur la voiture : l'app estime seule, sans déduire un stationnement d'un arrêt.
+- Une pause de moins de 15 minutes n'est plus comptée comme une pause, ni dans le chrono ni dans les heures.
 - « Tu es sur place » à l'arrivée ; rappel d'un établissement quitté sans validation.
 - Technique : clé locale `virage-position` ajoutée, champs `anchorA` et `aPied` ajoutés aux sessions. Pas de migration.
 

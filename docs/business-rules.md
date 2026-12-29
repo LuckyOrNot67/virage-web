@@ -19,6 +19,7 @@ Objectif : commencer quand on veut, finir le plus tôt possible, faire un maximu
 ## Shift
 
 - Démarrer enregistre l'heure réelle, demande le GPS, vérifie les contraintes et recalcule depuis maintenant. Commencer à 10h20 au lieu de 9h n'est pas un retard.
+- Une vraie pause dure au moins 15 minutes. Plus courte, elle compte comme du travail et n'apparaît pas dans les heures ; les heures brutes restent enregistrées.
 - Plusieurs pauses, reprise, fin, reprise exceptionnelle, correction des heures, historique.
 - En pause : seulement « En pause » et « Reprendre le shift ». Temps effectif suspendu, puis recalcul.
 - Le chrono reste juste si l'app est fermée.

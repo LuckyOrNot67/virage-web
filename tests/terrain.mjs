@@ -90,6 +90,12 @@ await Promise.all([
     const p = await open(T10); await start(p); await p.evaluate(() => shift('pause')); await p.clock.fastForward(3600000)
     return p.evaluate(() => duration(session()) < '00:01:00')
   }),
+  check('Pause de 2 minutes : pas une pause ; de 20 minutes : une pause', async () => {
+    const p = await open(T10); await start(p); const pause = async m => { await p.evaluate(() => shift('pause')); await p.clock.fastForward(m * 60000); await p.evaluate(() => shift('on')); await p.clock.runFor(2000) }
+    await p.clock.fastForward(600000); await pause(2); const brut = await p.evaluate(() => [duration(session()), horaires(session()).l.length])
+    await p.clock.fastForward(600000); await pause(20); const r = await p.evaluate(() => [duration(session()), horaires(session()).l.length, session().spans.length, timesCard().split(' / ').length])
+    return brut[0] >= '00:11:59' && brut[0] < '00:13:30' && brut[1] === 1 && r[0] >= '00:21:59' && r[0] < '00:24:00' && r[1] === 2 && r[2] === 3 && r[3] === 2
+  }),
   check('Après minuit, un bar ouvert jusqu’à 2h reste ouvert', async () => {
     const p = await open('2026-12-30T23:50:00+01:00'); await start(p); await p.clock.fastForward(35 * 60000)
     return p.evaluate(() => slot(point(42), mins(clock())).wait === 0)

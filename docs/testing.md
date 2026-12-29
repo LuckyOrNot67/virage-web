@@ -3,7 +3,7 @@
 | Commande | Contrôle | Durée |
 |---|---|---|
 | `node tests/version.mjs` | Le téléphone recevra bien les fichiers modifiés | 1 s |
-| `node tests/terrain.mjs` | 61 situations dans un vrai navigateur, horloge, GPS et IA simulés | 1 min |
+| `node tests/terrain.mjs` | 62 situations dans un vrai navigateur, horloge, GPS et IA simulés | 1 min |
 | `node tests/scenarios.mjs` | Ancien moteur contre nouveau, 20 situations | 10 s |
 | `node tests/journee.mjs` | Journée complète avec imprévus, compatibilité des données dans les deux sens | 20 s |
 | `cd serveur && npm ci && npm test` | Accès, plafonds, refus, copie privée, version de test ; fausse API, aucun appel payant | 15 s |

@@ -123,7 +123,18 @@ if(!db.applied.includes('workday-r9')){
  }
  db.applied.push('workday-r9');save()
 }
-function duration(s){let n=Math.floor(((s.total||0)+(s.state==='on'?Math.max(0,Date.now()-s.start):0))/1000);return pad(Math.floor(n/3600))+':'+pad(Math.floor(n/60)%60)+':'+pad(n%60)}
+// Une vraie pause dure au moins 15 minutes. Plus courte (mise à jour, app relancée), elle compte comme du travail.
+// Calculé à l'affichage : les heures enregistrées restent telles quelles.
+const PAUSE_MIN=15
+function horaires(s){
+ const l=[];let courtes=0
+ for(const v of s.spans||[]){
+  const p=l.at(-1),trou=p?.end?(mins(v.start)-mins(p.end)+1440)%1440:null
+  if(trou!=null&&trou<PAUSE_MIN){p.end=v.end;courtes+=trou}else l.push({...v})
+ }
+ return {l,courtes}
+}
+function duration(s){let n=Math.floor(((s.total||0)+horaires(s).courtes*60000+(s.state==='on'?Math.max(0,Date.now()-s.start):0))/1000);return pad(Math.floor(n/3600))+':'+pad(Math.floor(n/60)%60)+':'+pad(n%60)}
 function shift(state){
  let s=db.sessions[shiftDay]??={}
  const debut=state==='on'&&!s.state,reprise=state==='on'&&!!s.state
@@ -369,7 +380,7 @@ function home(a,p,n){
  else {
  let title=pause?'En pause':ended?'Shift terminé':running?'Tournée parcourue':'Tournée de Liège'
  let action=pause||ended?'Reprendre le shift':'Démarrer le shift'
- html='<div class="pad intro"><h2>'+title+'</h2><p class="thin">'+(pause?'Le chrono est arrêté. ':ended&&s.begin?'Temps travaillé · '+duration(s)+' · ':'')+pending().length+' arrêt(s) à faire</p>'+(!running&&(!ended||p||waiting().length)?'<button class="wide primary" onclick="shift(\'on\')">'+action+'</button>':'')+(ended||running?'<button class="wide" onclick="go(day,2)">Voir le récap</button>':'')+(!running&&!pause?'<button class="flat wide" onclick="pickDay()">Changer de journée</button>':'')+'</div>'
+ html='<div class="pad intro"><h2>'+title+'</h2><p class="thin">'+(pause?'Moins de 15 minutes : pas comptée comme une pause. ':ended&&s.begin?'Temps travaillé · '+duration(s)+' · ':'')+pending().length+' arrêt(s) à faire</p>'+(!running&&(!ended||p||waiting().length)?'<button class="wide primary" onclick="shift(\'on\')">'+action+'</button>':'')+(ended||running?'<button class="wide" onclick="go(day,2)">Voir le récap</button>':'')+(!running&&!pause?'<button class="flat wide" onclick="pickDay()">Changer de journée</button>':'')+'</div>'
  }
  $('view').innerHTML='<div class="home">'+top+(running?bandeauIci():'')+(running&&p?bandeauProche():'')+bandeauVersion()+'<section class="card'+(running&&p?' arret':'')+'">'+html+'</section>'+ '<div class="footOps">'+(running?'<button class="flat" onclick="maSituation()">Voiture · matériel · fin</button>':'')+(running||pause?'<button class="flat" onclick="endShift()">Terminer le shift</button>':'')+'</div><small class="locState">'+(running?sourceLabel():'')+'</small>'+'</div>'
 }
@@ -437,7 +448,7 @@ function fullPoint(id){show('Fiche du point',detail(point(id))+historyFor(id))}
 function timesCard(){
  let lines=[]
  for(let i=0;i<3;i++){
- let s=session(i),spans=s.spans?.length?s.spans:s.begin?[{start:s.begin,end:s.end||(s.state==='pause'?'pause en cours':null)}]:[]
+ let s=session(i),spans=s.spans?.length?horaires(s).l:s.begin?[{start:s.begin,end:s.end||(s.state==='pause'?'pause en cours':null)}]:[]
  if(spans.length)lines.push(days[i].split(' ')[0]+' : '+spans.map(v=>v.start.replace(':','h')+' – '+(v.end?v.end.replace(':','h'):'en cours')).join(' / '))
  }
  return '<section class="card pad home hours"><h2>Mes horaires</h2>'+(lines.length?'<pre id="hoursText" contenteditable="plaintext-only" spellcheck="false">'+esc('Hello, voici mes heures.\n\n'+lines.join('\n'))+'</pre><div class="actions"><button class="primary" onclick="copyText(1)">Copier les heures</button><button onclick="shareText(1)">Partager</button></div>':'<p>Aucun shift démarré.</p>')+'</section>'
