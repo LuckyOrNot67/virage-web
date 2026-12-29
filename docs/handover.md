@@ -7,7 +7,7 @@
 
 ## État
 
-Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque journée, petits écrans, sauvegardes et mode hors ligne développés et testés. Version de test et page de comparaison prêtes, servies par le serveur dès qu'il sera déployé. Serveur et version de test en ligne depuis le 29 décembre 2026, encore sans clé Claude ni code d'accès. Aucun vrai modèle n'a encore répondu. `main` et la version en ligne sont inchangés.
+Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque journée, petits écrans, sauvegardes et mode hors ligne développés et testés. Version de test et page de comparaison prêtes, servies par le serveur dès qu'il sera déployé. Serveur et version de test en ligne depuis le 29 décembre 2026. Claude relié et mesuré une première fois : 0,181 $ pour 16 situations, aucun gain sur le moteur. `main` et la version en ligne sont inchangés.
 
 ## Décisions du propriétaire
 
@@ -22,10 +22,9 @@ Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque 
 
 ## À attendre de lui
 
-- Type d'abonnement Claude, clé API et jeton Cloudflare (`serveur/README.md`). Le jeton passe par le formulaire sécurisé de la session, jamais par la conversation.
 - Nombre de paniers portés à la fois.
 - Accord pour publier, hors shift.
 
 ## Prochaine étape
 
-Saisir les deux secrets, relier l'iPhone à la version de test, lancer la comparaison avec et sans IA, puis régler modèles et effort. La version de test démarre avec la tournée d'origine et le bilan du lundi : la progression du téléphone reste dans la version principale, qui n'a pas d'export.
+Après le shift du 29 décembre : déployer la consigne corrigée sur les paniers (`npx wrangler deploy`), puis décider avec le propriétaire quand appeler l'IA. La version de test démarre avec la tournée d'origine et le bilan du lundi : la progression du téléphone reste dans la version principale, qui n'a pas d'export.

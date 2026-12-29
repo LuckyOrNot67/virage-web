@@ -27,7 +27,7 @@ Numéros, minutes, horaires, consignes, événements récents. **Jamais** : posi
   "warnings": [], "explanation": "Tu finis ce secteur à pied, puis tu repasses.", "escalate": false }
 ```
 
-## Coûts estimés, pas encore mesurés
+## Coûts estimés avant mesure
 
 Taille des demandes : 2 800 à 3 400 jetons environ (convertis depuis le texte, 2,7 caractères par jeton), avec 12 à 31 arrêts. Le contexte est compact : une ligne par arrêt (`contexte.js`, partagé avec la comparaison). Réponse et réflexion supposées à 600, 1 800 et 6 000 jetons selon le niveau. Journée type : 25 analyses de validation, 11 événements importants, 1 stratégie de départ. Tarifs du 29 décembre 2026, hors TVA.
 
@@ -45,8 +45,20 @@ Les abonnements Max, Ultra et Team incluent des crédits API mensuels (100 $ pou
 
 OpenAI a des tarifs équivalents par niveau. Le choix définitif se fera avec la page de comparaison et de vraies réponses.
 
+## Première mesure réelle, 29 décembre 2026
+
+| Niveau | Appels | Coût moyen | Durée | Tokens lus / écrits |
+|---|---|---|---|---|
+| 1 | 3 | 0,0003 $ | 1,4 à 4,1 s | 2 400 à 2 900 (cache compris) / 110 à 515 |
+| 2 | 12 | 0,015 $ | 3,5 à 13,5 s | 3 400 à 3 900 / 340 à 1 760 |
+| 3 | 0 | non mesuré | | |
+
+Journée type recalculée : environ 0,30 $, dont 0,13 $ de stratégie de départ encore estimée. Au niveau 2, les données lues coûtent à peu près autant que la réponse.
+
+Aucune amélioration sur ces situations (`docs/testing.md`). Piste à valider avec le propriétaire : n'appeler l'IA que lorsqu'elle peut savoir plus que le moteur (note, motif, imprévus répétés, points impossibles).
+
 ## Pas encore utilisé
 
-`routing-photo-extraction` et `walking-loop` sont écrits mais aucun écran ne les appelle. Aucun prompt n'a encore été évalué avec un vrai modèle.
+`routing-photo-extraction` et `walking-loop` sont écrits mais aucun écran ne les appelle. Les prompts de niveau 3 n'ont pas encore été évalués avec un vrai modèle.
 
 Sources : [crédits API des abonnements](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers), [routines](https://code.claude.com/docs/en/routines), [tarifs Claude](https://platform.claude.com/docs/en/about-claude/pricing), [tarifs OpenAI](https://developers.openai.com/docs/pricing).
