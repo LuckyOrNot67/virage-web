@@ -26,7 +26,9 @@ async function open(time, { gps = true, saved, ia, xy = [50.6451, 5.5734] } = {}
   await c.addInitScript(({ gps, xy }) => {
     const pos = () => ({ coords: { latitude: xy[0], longitude: xy[1], accuracy: 10 }, timestamp: Date.now() })
     const watchPosition = (ok, ko) => { if (!gps) { setTimeout(() => ko({ code: 1 }), 50); return 0 } setTimeout(() => ok(pos()), 50); return setInterval(() => ok(pos()), 5000) }
-    Object.defineProperty(navigator, 'geolocation', { value: { watchPosition, clearWatch: id => clearInterval(id) } })
+    window.gpsDemandes = 0; window.gpsXY = null
+    const watchUne = (ok, ko) => { window.gpsDemandes++; setTimeout(() => gps ? ok({ ...pos(), ...(window.gpsXY ? { coords: { latitude: window.gpsXY[0], longitude: window.gpsXY[1], accuracy: 10 } } : {}) }) : ko({ code: 1 }), 50) }
+    Object.defineProperty(navigator, 'geolocation', { value: { watchPosition, getCurrentPosition: (ok, ko) => watchUne(ok, ko), clearWatch: id => clearInterval(id) } })
   }, { gps, xy })
   if (ia) {
     await c.addInitScript(() => localStorage.setItem('virage-serveur', JSON.stringify({ url: 'https://ia.test', jeton: 'x' })))
@@ -48,9 +50,14 @@ const validate = (p, id) => p.evaluate(id => { validatePoint(id); const f = docu
 const get = (p, id) => p.evaluate(id => ({ ...point(id) }), id)
 
 let broken = 0
+// Huit situations à la fois : au-delà, le navigateur s'étouffe et des clics expirent sans raison.
+let libres = 8
+const attente = []
 async function check(name, run, bug) {
   let pass = false, detail = ''
+  if (libres > 0) libres--; else await new Promise(f => attente.push(f))
   try { pass = await run() } catch (e) { detail = ' · ' + e.message.split('\n')[0] }
+  const suivant = attente.shift(); suivant ? suivant() : libres++
   const label = pass ? (bug ? 'CASSÉ' : 'ok') : bug ? 'CONNU' : 'CASSÉ'
   if (label === 'CASSÉ') broken++
   console.log(label.padEnd(6), name + (bug ? ` [${bug}]` : '') + detail)
@@ -195,6 +202,39 @@ await Promise.all([
     return p.evaluate(() => !!fresh() && plan().missed.length === 0)
   }),
   // ---- Voiture, trajets, matériel ----
+  check('Écoute GPS figée : l’app redemande la position toutes les 20 secondes', async () => {
+    const p = await open(T10); await start(p)
+    await p.evaluate(() => { navigator.geolocation.clearWatch(watch); navigator.geolocation.watchPosition = () => 0; window.gpsXY = [50.6241, 5.5667]; window.gpsDemandes = 0 })
+    await p.clock.runFor(65000)
+    return p.evaluate(() => gpsDemandes >= 2 && dist(plan().S.xy, [50.6241, 5.5667]) < .05 && Date.now() - fix.at < 30000)
+  }),
+  check('Après validation : la suite part de ta position, pas de l’établissement', async () => {
+    const p = await open(T10); await start(p); await validate(p, 8); await p.clock.runFor(200)
+    return p.evaluate(() => dist(plan().S.xy, [50.6451, 5.5734]) < .05 && plan().S.voiture !== undefined && !(session().voiture && dist(session().voiture, geo(point(8))) < .6))
+  }),
+  check('Signal perdu : la dernière position vue est gardée', async () => {
+    const p = await open(T10); await start(p)
+    return p.evaluate(() => { positionRatee({ code: 3 }, generation); if (!fresh()) return false; fix = { ...fix, at: Date.now() - 200000 }; vu = { xy: [50.63, 5.57], at: Date.now() - 200000 }; session().anchor = 14; session().anchorA = Date.now() - 600000; routeCache = null
+      const garde = plan().S.xy.join() === '50.63,5.57'; session().anchorA = Date.now(); routeCache = null; return garde && plan().S.xy.join() === geo(point(14)).join() && !JSON.stringify(db).includes('50.63,5.57') })
+  }),
+  check('Retour de Waze : la voiture a roulé avec toi ; à pied, elle reste', async () => {
+    const p = await open(T10); await start(p)
+    return p.evaluate(() => { const s = session(), t = Date.now(), A = [50.6451, 5.5734], B = [50.6241, 5.5667], C = [50.6286, 5.5667]
+      s.voiture = A; s.voitureSure = false; jalon = { xy: A, at: t - 600000 }; mouvement({ xy: B, at: t, acc: 10 }); if (dist(s.voiture, B) > .01) return false
+      jalon = { xy: B, at: t }; mouvement({ xy: C, at: t + 480000, acc: 10 }); return dist(s.voiture, B) < .01 })
+  }),
+  check('Voiture confirmée : si tu roules, l’app demande avant de la déplacer', async () => {
+    const p = await open(T10); await start(p)
+    const v = await p.evaluate(() => { gareIci(); const v = session().voiture.join(); jalon = { xy: [50.6241, 5.5667], at: Date.now() - 300000 }; session().voiture = [50.6241, 5.5667]; mouvement({ ...fix, at: Date.now() }); render(); return session().voiture.join() })
+    if (v !== '50.6241,5.5667' || !/Tu roules/.test(await p.innerText('#view'))) return false
+    await p.click('.question button:has-text("Oui")'); return p.evaluate(() => dist(session().voiture, fresh()) < .01 && !session().voitureDoute)
+  }),
+  check('« J’y suis déjà » : plus de marche fantôme vers la voiture', async () => {
+    const p = await open(T10); await start(p)
+    await p.evaluate(() => { const s = session(); s.voiture = [50.6385, 5.5680]; s.voitureSure = false; s.ordre = [8, ...s.ordre.filter(x => x !== 8)]; s.enRoute = 8; routeCache = null; render() })
+    const avant = await p.evaluate(() => plan().result[0].drive); await p.click('text=J’y suis déjà')
+    return p.evaluate(a => session().voiture && plan().result[0].retour <= 1 && (plan().result[0].p.id !== 8 || plan().result[0].drive < a), avant)
+  }),
   check('Voiture confirmée : jamais effacée par la distance', async () => {
     const p = await open(T10, { xy: [50.6457, 5.5796] }); await start(p)
     return p.evaluate(() => { gareIci(); const v = session().voiture.join(); fix = { xy: [50.6241, 5.5667], at: Date.now(), acc: 9 }; routeCache = null; const loin = plan().S.voiture?.join() === v

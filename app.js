@@ -200,7 +200,7 @@ function conclure(id,state,memo='',{reste=[]}={}){
  const p=point(id),d=workDay(),s=db.sessions[d]??={},at=clock()
  if(!p||p.status!=='À faire')return false
  const cross=p.day!==d,prevu=(s.ordre||[])[0],hors=s.state==='on'&&prevu!=null&&prevu!==id
- const xy=(d===shiftDay&&fresh())||geo(point(s.anchor)||{})||null
+ const ici=d===shiftDay&&fresh(),xy=d===shiftDay?positionConnue(s):geo(point(s.anchor)||{})||null
  s.avant={id,anchor:s.anchor,voiture:s.voiture,voitureSure:s.voitureSure,voitureDoute:s.voitureDoute,enMain:s.enMain,ordre:s.ordre?.slice(),later:Object.fromEntries(pts.filter(q=>q.later>0).map(q=>[q.id,q.later])),avance:p.avance}
  if(cross){p.plannedDay=p.day;p.day=d}
  for(const o of pts)if(o.day===d&&o.later>0)o.later--
@@ -208,11 +208,15 @@ function conclure(id,state,memo='',{reste=[]}={}){
  const j=Moteur.trajet(xy,voitureConnue(s,xy),geo(p),{place,panier:panier&&main<1})
  // Une place confirmée n'est jamais remplacée par une supposition : l'app pose la question, sauf si tu es parti en voiture vers ce point.
  if(j.mode==='voiture'&&s.voitureSure&&!(s.enVoiture&&s.enRoute===id))s.voitureDoute={id}
+ // Validé après coup, déjà loin de l'établissement : la voiture n'y est pas restée.
+ else if(j.mode==='voiture'&&ici&&dist(ici,geo(p))>.4&&!(s.enVoiture&&s.enRoute===id)){if(s.voiture&&dist(ici,s.voiture)>.4){s.voitureAvant=s.voiture;delete s.voiture}}
  else if(j.mode==='voiture'){s.voitureAvant=s.voiture;s.voiture=j.voiture;s.voitureSure=false;delete s.voitureDoute}
  else if(j.mode==='pied'&&!s.voiture&&j.voiture)s.voiture=j.voiture
  if(panier&&state!=='Fermé'){const n=(j.mode==='voiture'||j.materiel?plein:main)-1;if(s.portes)s.enMain=Math.max(0,n);else delete s.enMain}
  delete s.enRoute;delete s.enVoiture;delete s.repere;delete p.avance;delete p.motif
- s.ordre=(s.ordre||[]).filter(x=>x!==id);s.pin=s.ordre[0];s.anchor=id;fix=null;lastWatch=0;routeCache=null
+ s.ordre=(s.ordre||[]).filter(x=>x!==id);s.pin=s.ordre[0];s.anchor=id;lastWatch=0;routeCache=null
+ // La position en cours reste le point de départ ; trop ancienne, elle est redemandée aussitôt.
+ if(!fix||Date.now()-fix.at>45000){fix=null;s.anchorA=Date.now();setTimeout(demanderPosition,0)}else delete s.anchorA
  p.status=state
  if(reste.length)p.reste=reste
  log(p,'Statut · À faire → '+state+(memo?' — '+memo:''),d)
@@ -372,13 +376,26 @@ function home(a,p,n){
 }
 // Une seule touche pour lever le doute ; sans réponse, la place confirmée reste.
 function questionVoiture(){
- const d=session().voitureDoute,p=d&&point(d.id);if(!p)return ''
+ const d=session().voitureDoute,p=d&&point(d.id)
+ if(!p&&!d?.roule){
+  // L'app croit la voiture plus loin : une touche suffit si tu y es déjà.
+  const c=plan()?.result[0];if(c?.mode!=='voiture'||c.retour<3)return ''
+  return '<div class="question" role="group" aria-label="Voiture"><span>Voiture à '+dureeTexte(c.retour)+' à pied ?</span><button class="primary" onclick="aLaVoiture()">J’y suis déjà</button></div>'
+ }
+ if(d.roule)return '<div class="question" role="group" aria-label="Où est la voiture ?"><span>Tu roules avec ta voiture ?</span><button class="primary" onclick="voitureIci(true)">Oui</button><button onclick="voitureIci(false)">Non</button></div>'
  return '<div class="question" role="group" aria-label="Où est la voiture ?"><span>Voiture déplacée vers '+esc(p.name)+' ?</span><button class="primary" onclick="voitureIci(true)">Oui</button><button onclick="voitureIci(false)">Non</button></div>'
 }
 function voitureIci(oui){
- const s=session(),p=point(s.voitureDoute?.id);delete s.voitureDoute
+ const s=session(),p=point(s.voitureDoute?.id),roule=s.voitureDoute?.roule;delete s.voitureDoute
+ if(roule){if(oui)return aLaVoiture();refusRoule=Date.now()}
  if(oui&&p){s.voitureAvant=s.voiture;s.voiture=fresh()&&dist(fresh(),geo(p))<.4?fresh():geo(p);s.voitureSure=true;s.voitureA=clock();save();recalculer('Recalculé depuis la voiture',{fort:true});evenement('VOITURE')}
  save();routeCache=null;render();toast(oui?'Voiture enregistrée ici':'Place de la voiture gardée')
+}
+// Tu es à la voiture, prêt à repartir : elle te suit ensuite jusqu'au prochain arrêt.
+function aLaVoiture(){
+ const s=session(),xy=fresh();s.voitureAvant=s.voiture;if(xy)s.voiture=xy;else delete s.voiture
+ s.voitureSure=false;delete s.voitureDoute;delete s.enMain;save();routeCache=null
+ recalculer('Recalculé depuis la voiture',{fort:true});evenement('VOITURE');render();toast('Départ depuis la voiture')
 }
 function reprendreVoiture(){const s=session();s.voitureAvant=s.voiture;delete s.voiture;delete s.voitureDoute;s.voitureSure=false;delete s.enMain;save();recalculer('Voiture reprise',{fort:true});evenement('VOITURE');finish('Voiture reprise · suite recalculée')}
 // Le matériel est dans la voiture : le prochain arrêt avec panier passe par elle.

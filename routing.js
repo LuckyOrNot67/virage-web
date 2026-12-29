@@ -70,18 +70,70 @@ function disconnect(){
 }
 function connect(){
  disconnect()
+ if(session().state==='end'){vu=null;try{localStorage.removeItem('virage-position')}catch{}}
  if(!db.gpsEnabled||session().state!=='on')return;lastWatch=0
  if(!navigator.geolocation){gpsMsg='GPS indisponible';return}
  gpsMsg='Position en cours…'
  const token=generation
  setTimeout(()=>{if(token===generation&&gpsMsg==='Position en cours…'){gpsMsg='Position indisponible';refreshRoute()}},12000)
- try{watch=navigator.geolocation.watchPosition(r=>{
+ ecouter()
+}
+const GPS_OPTIONS={enableHighAccuracy:true,maximumAge:0,timeout:15000}
+let ecouteDepuis=0
+function ecouter(){
+ const token=generation;ecouteDepuis=Date.now()
+ try{
+  if(watch!==null)navigator.geolocation.clearWatch(watch)
+  watch=navigator.geolocation.watchPosition(r=>positionLue(r,token),e=>positionRatee(e,token),GPS_OPTIONS)
+ }catch{gpsMsg='GPS indisponible'}
+}
+function positionLue(r,token){
  if(token!==generation)return
- if(r.coords.accuracy>160){gpsMsg='Signal imprécis';refreshRoute();return}
+ if(r.coords.accuracy>160){if(!fresh())gpsMsg='Signal imprécis';refreshRoute();return}
+ if(fix&&r.timestamp<fix.at)return
  fix={xy:[r.coords.latitude,r.coords.longitude],at:r.timestamp,acc:Math.round(r.coords.accuracy)}
- gpsMsg='';positionRecue(fix.xy)
+ gpsMsg='';mouvement(fix,r.coords.speed);retenir(fix);positionRecue(fix.xy)
  if(Date.now()-lastWatch>6000){lastWatch=Date.now();refreshRoute()}
- },e=>{if(token!==generation)return;fix=null;gpsMsg=e.code===1?'Accès GPS refusé':'Signal GPS indisponible';refreshRoute()},{enableHighAccuracy:true,maximumAge:0,timeout:15000})}catch{gpsMsg="GPS indisponible"}
+}
+// Un signal manqué n'efface pas la dernière position : seul un refus la retire.
+function positionRatee(e,token){
+ if(token!==generation)return
+ if(e.code===1){fix=null;gpsMsg='Accès GPS refusé'}else if(!fresh())gpsMsg='Signal GPS indisponible'
+ refreshRoute()
+}
+// L'iPhone n'envoie plus rien quand on ne bouge pas, et fige parfois l'écoute : l'app redemande elle-même.
+function demanderPosition(){
+ if(document.hidden||!db.gpsEnabled||session().state!=='on'||gpsMsg==='Accès GPS refusé'||!navigator.geolocation)return
+ const age=fix?Date.now()-fix.at:Infinity,token=generation;if(age<15000)return
+ if(age>60000&&Date.now()-ecouteDepuis>60000)ecouter()
+ try{navigator.geolocation.getCurrentPosition?.(r=>positionLue(r,token),e=>positionRatee(e,token),GPS_OPTIONS)}catch{}
+}
+setInterval(demanderPosition,20000)
+// Dernière position vue, gardée sur ce téléphone seulement : elle n'entre ni dans les copies ni dans l'export.
+let vu=null
+try{vu=JSON.parse(localStorage.getItem('virage-position')||'null')}catch{}
+function retenir(f){vu={xy:f.xy,at:f.at};try{localStorage.setItem('virage-position',JSON.stringify(vu))}catch{}}
+// Position actuelle, sinon la dernière vue si elle est plus récente que le dernier point fait, sinon ce point.
+function positionConnue(s){
+ if(fresh())return fresh()
+ if(vu&&s.state==='on'&&Date.now()-vu.at<1800000&&vu.at>(s.anchorA||0))return vu.xy
+ const a=point(s.anchor);return a&&geo(a)||null
+}
+// Trop rapide pour être à pied : la voiture est avec toi. Fonctionne aussi au retour de Waze, en comparant avec la dernière position vue.
+let jalon=null,refusRoule=0
+function mouvement(f,vitesse){
+ if(f.acc>80)return
+ jalon??=vu&&Date.now()-vu.at<7200000?vu:null
+ if(!jalon){jalon=f;return}
+ const k=dist(jalon.xy,f.xy),h=(f.at-jalon.at)/3600000,roule=vitesse>6||(k>=.5&&h>0&&k/h>9)
+ if(roule){jalon=f;voitureSuit(f.xy)}
+ else if(k>=.5||h>.05)jalon=f
+}
+function voitureSuit(xy){
+ const s=session();if(s.state!=='on')return
+ // Place confirmée : l'app demande, sauf si tu as lancé la navigation en voiture.
+ if(s.voiture&&s.voitureSure&&!s.enVoiture){if(!s.voitureDoute&&Date.now()-refusRoule>1200000&&dist(s.voiture,xy)>.3){s.voitureDoute={roule:true};save()}return}
+ s.voiture=xy;s.voitureSure=false;delete s.voitureDoute;routeCache=null;save()
 }
 function gpsSwitch(){
  db.gpsEnabled=!db.gpsEnabled;save();connect();render()
@@ -109,8 +161,8 @@ function slot(p,t){
 // Une place seulement supposée par l'app n'est plus crue si tu es à plus de 1,2 km.
 const voitureConnue=(s,xy)=>!s.voiture?null:s.voitureSure||!xy||dist(s.voiture,xy)<=1.2?s.voiture:null
 function situation(d=shiftDay,points){
- const s=session(d),ancre=point(s.anchor),live=d===shiftDay&&s.state
- const xy=(d===shiftDay&&fresh())||(ancre&&geo(ancre))||null
+ const s=session(d),live=d===shiftDay&&s.state,ancre=point(s.anchor)
+ const xy=d===shiftDay?positionConnue(s):(ancre&&geo(ancre))||null
  return {depart:live||d===shiftDay?maintenant():0,xy,engage:!!(live&&s.anchor),voiture:voitureConnue(s,xy),enMain:s.enMain??undefined,portes:s.portes||0,finMax:s.finMax||0,sansPanier:!!s.sansPanier,
   regles:{dernier:regles.dernier||[],avant:regles.avant||[]},
   points:(points||pts.filter(p=>p.day===d&&p.status==='À faire')).map(p=>{const q=auMoteur(p,d);if(!s.anchor&&regles.pasEnPremier?.[d]?.includes(p.id))q.rangMin=Math.max(q.rangMin,1);return q})}
@@ -289,7 +341,7 @@ function opportunites(){
  }
  return pris.map(q=>point(q.id))
 }
-function sourceLabel(){if(fix&&!fresh()&&day===shiftDay)gpsMsg='Signal GPS ancien';return fresh()?'GPS actif · ± '+fix.acc+' m':(gpsMsg?gpsMsg+' · ':'')+(session(day).anchor?'Depuis '+esc(point(session(day).anchor)?.name):'Ordre prévu')}
+function sourceLabel(){if(fix&&!fresh()&&day===shiftDay)gpsMsg='Signal GPS ancien';return fresh()?'GPS actif · ± '+fix.acc+' m':(gpsMsg?gpsMsg+' · ':'')+(vu&&day===shiftDay&&positionConnue(session())===vu.xy?'Position d’il y a '+dureeTexte(Math.max(1,(Date.now()-vu.at)/60000)):session(day).anchor?'Depuis '+esc(point(session(day).anchor)?.name):'Ordre prévu')}
 const dureeTexte=n=>{n=Math.round(n);const h=Math.floor(n/60),m=n%60;return (h?h+' h ':'')+(m||!h?m+' min':'').trim()}
 function travelText(c){return (c.walk?c.materiel?'À pied par la voiture':'À pied':c.mode==='inconnu'?'Trajet':'En voiture')+' · ≈ '+dureeTexte(c.drive)}
 function tripSummary(p){
@@ -360,5 +412,5 @@ function fitHome(){
 }
 window.addEventListener('resize',fitHome)
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden&&session().state==='on'){if(db.gpsEnabled&&!fresh())connect();refreshRoute()}
+ if(!document.hidden&&session().state==='on'){if(db.gpsEnabled){if(gpsMsg==='Accès GPS refusé'||watch===null)connect();else{ecouter();demanderPosition()}}refreshRoute()}
 })

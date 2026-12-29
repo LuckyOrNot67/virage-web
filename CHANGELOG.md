@@ -2,6 +2,13 @@
 
 Format : date, ce qui change pour l'utilisateur, notes techniques, migration éventuelle.
 
+## 29 décembre 2026 — position en continu
+
+- La position est redemandée toutes les 20 secondes quand l'app est ouverte, et dès qu'on y revient.
+- Après une validation, la suite part de la position réelle, plus de l'établissement.
+- La voiture supposée suit les déplacements en voiture ; bouton « J'y suis déjà » si l'app la croit plus loin.
+- Technique : clé locale `virage-position` ajoutée, champ `anchorA` ajouté aux sessions. Pas de migration.
+
 ## 29 décembre 2026 — zone par zone
 
 - Un secteur est terminé avant de passer au suivant, et ce qui ferme tôt passe en premier. Signalé par le propriétaire sur le terrain.

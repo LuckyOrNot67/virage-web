@@ -72,11 +72,13 @@ Plusieurs créneaux par jour, jours fermés, congés, exceptions, fermeture apr�
 
 ## Voiture et boucles à pied
 
-Privilégier le gratuit et un seul stationnement pour des points à environ 5 minutes à pied. Limiter la marche selon la charge. Enregistrer position, durée maximale, temps restant et matériel. Actions : Je suis garé ici, Retour à la voiture, Je reprends la voiture, Récupérer du matériel. Ne jamais annoncer gratuit sans vérification. Une place confirmée n'est jamais effacée parce que l'utilisateur est loin ; elle ne change que sur son action ou sa réponse.
+Privilégier le gratuit et un seul stationnement pour des points à environ 5 minutes à pied. Limiter la marche selon la charge. Enregistrer position, durée maximale, temps restant et matériel. Actions : Je suis garé ici, Retour à la voiture, Je reprends la voiture, Récupérer du matériel. Ne jamais annoncer gratuit sans vérification. Une place confirmée n'est jamais effacée parce que l'utilisateur est loin ; elle ne change que sur son action ou sa réponse. Une place supposée suit l'utilisateur dès qu'il se déplace trop vite pour être à pied, y compris au retour de Waze. Si l'app compte une marche vers la voiture, le bouton « J'y suis déjà » la supprime.
 
 ## GPS
 
 Waze et Google Maps naviguent, Virage choisit. Sans GPS : dernière position fiable ou dernier point réalisé. iOS coupe le GPS d'une app web en arrière-plan.
+
+Pendant le shift, app ouverte : écoute continue, et nouvelle demande toutes les 20 secondes si rien n'arrive ; demande immédiate au retour dans l'app. Un signal manqué ne remplace jamais la position par le dernier établissement fait. La dernière position reste sur le téléphone (`virage-position`), hors des copies et de l'export.
 
 ## Liste
 
