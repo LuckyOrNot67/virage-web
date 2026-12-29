@@ -258,7 +258,7 @@ await Promise.all([
   }),
   check('Arrivée : « Tu es sur place », sans rien valider', async () => {
     const p = await open(T10); await start(p)
-    await p.evaluate(() => { window.gpsXY = geo(point(pending()[0].id)); navigator.geolocation.clearWatch(watch); navigator.geolocation.watchPosition = () => 0 }); await p.clock.runFor(12000)
+    await p.evaluate(() => { window.gpsXY = geo(point(pending()[0].id)); navigator.geolocation.clearWatch(watch); navigator.geolocation.watchPosition = () => 0 }); await p.clock.runFor(22000)
     return /Tu es sur place/.test(await p.innerText('#tripStart')) && p.evaluate(() => pts.every(q => q.day !== 1 || q.status === 'À faire'))
   }),
   check('À un autre établissement : proposé ; quitté sans valider : rappelé ; en voiture : rien', async () => {
@@ -348,6 +348,19 @@ await Promise.all([
     const p = await open(T10); await p.clock.runFor(1000); const a = await p.evaluate(() => session(2).ordre.join())
     await p.evaluate(() => reporterJour(28, 2)); await p.clock.runFor(1000)
     return p.evaluate(a => session(2).ordre.includes(28) && !session(1).ordre.includes(28) && session(2).ordre.join() !== a && session(2).prevu[28] >= 1080, a)
+  }),
+  check('Carte : dessinée sans réseau, tracé jusqu’à l’arrêt, rapide', async () => {
+    const p = await open(T10); await start(p)
+    const r = await p.evaluate(() => { const c = $('fond'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let bleu = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === 31 && d[i + 1] === 79 && d[i + 2] === 239) bleu++
+      const l = chemin([50.633, 5.57], geo(point(6))), fin = l.at(-1), but = surCarte(geo(point(6))); return { bleu, n: l.length, bon: Math.hypot(fin[0] - but[0], fin[1] - but[1]) < 1 } })
+    return r.bleu > 200 && r.n > 20 && r.bon
+  }),
+  check('Rien d’ouvert avant longtemps : pause proposée avec l’heure du départ, gardée pendant la pause', async () => {
+    const p = await open(T10); await start(p)
+    await p.evaluate(() => { for (const q of pts) if (q.day === 1 && q.status === 'À faire') q.id === 52 ? Object.assign(q, { fixed: true, time: '17:00' }) : q.status = 'Fermé'; session().ordre = [52]; routeCache = null; render() })
+    const avant = await p.innerText('#view'), h = await p.evaluate(() => attente().depart)
+    if (!/Rien d’ouvert avant 17:00/.test(avant) || !(h > 960 && h < 1020)) return false
+    await p.click('text=Prendre ma pause'); return (await p.innerText('#view')).includes('Repars à ' + await p.evaluate(h => hm(h), h)) && p.evaluate(() => session().state === 'pause')
   }),
   check('Petits écrans : aucun bouton rétréci, actions toujours visibles', async () => {
     for (const [width, height] of [[320, 454], [320, 568], [375, 553], [375, 667], [390, 664], [390, 844]]) {

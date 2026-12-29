@@ -18,7 +18,8 @@ Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque 
 - N° 11 : garder « F2F noir » et le Full Facing, rattrapage F2F à confirmer.
 - Voiture : aucune question, aucune détection de stationnement. Elle est crue avec lui au-delà de 15 min de marche (remplace « jamais effacée à cause de la distance »).
 - Version de test indépendante de la production, puis connexion de l'API.
-- Depuis le 29 décembre 2026, il travaille au quotidien avec la version servie par le serveur, plus avec celle de GitHub Pages. Elle contient donc sa vraie progression : ne jamais la redéployer pendant un shift, garder la même adresse et la même clé de stockage. Badge TEST à retirer.
+- Depuis le 29 décembre 2026, il travaille au quotidien avec la version servie par le serveur, plus avec celle de GitHub Pages. Elle contient donc sa vraie progression : ne jamais la redéployer pendant un shift, garder la même adresse et la même clé de stockage.
+- Style choisi : mélange de « La carte » et « Le fil », bleu et blanc, très simple. Refusés : écran coloré en entier, violet, sombre, style ticket, textes énormes.
 - Aucune dépense ni publication sans son accord.
 
 ## À attendre de lui
@@ -28,4 +29,4 @@ Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque 
 
 ## Prochaine étape
 
-Après le shift du 29 décembre : déployer l'ordre par zones et la consigne corrigée sur les paniers (`npx wrangler deploy`), puis décider avec le propriétaire quand appeler l'IA. La version de test démarre avec la tournée d'origine et le bilan du lundi : la progression du téléphone reste dans la version principale, qui n'a pas d'export.
+Avec son accord : déployer la position toutes les 5 secondes, la règle des pauses et les nouveaux écrans (`npx wrangler deploy`), puis décider avec le propriétaire quand appeler l'IA. La version de test démarre avec la tournée d'origine et le bilan du lundi : la progression du téléphone reste dans la version principale, qui n'a pas d'export.

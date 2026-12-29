@@ -6,6 +6,8 @@ iPhone (GitHub Pages, public)                 Serveur privé (Cloudflare Workers
   routing.js    GPS, situation, événements      /decision   prompt + modèle + contrôle de dépense
   moteur.js     calcul exact, vérification  <-> /copie      copie privée de la progression
   trajets.js    durées réelles par les rues     /           version de test de l'app
+  carte.js      rues, Meuse, parcs de Liège
+  fond.js       dessin de la carte, tracé
   cerveau.js    événements, mémoire, IA         secrets : clé API, code d'accès
   contexte.js   résumé envoyé à l'IA
   sauvegarde.js copies, restauration
@@ -62,6 +64,7 @@ Clé `virage-liege-20261228`, même format qu'avant, champs ajoutés seulement. 
 | IA | Rôle décisionnel, ordre proposé | Demande du propriétaire ; le moteur garde le contrôle |
 | Abonnement Claude | Pas d'appel direct | Une routine démarre une session et ne renvoie qu'un lien, pas de réponse exploitable ; aperçu de recherche, limites quotidiennes |
 | Version de test | Servie par le même serveur, adresse et stockage séparés | La production ne peut pas être touchée ; aucun hébergement en plus |
+| Carte | Fond OpenStreetMap embarqué (140 ko), dessiné sur le téléphone | Fonctionne sans réseau, sans compte, sans envoyer la position. Tracé indicatif : Waze guide. Refaire avec `outils/carte.mjs` |
 | Accès | Code saisi une fois par appareil | Pas de mot de passe à chaque ouverture. Changer le code déconnecte tous les appareils |
 
 ## Cible des données

@@ -11,17 +11,18 @@ Objectif : commencer quand on veut, finir le plus tôt possible, faire un maximu
 ## Interface
 
 - Quatre onglets : Accueil, Liste, Trajets, Récap. Feuilles qui montent du bas, pas d'alertes du navigateur.
-- Premium, minimaliste, grands boutons, textes jamais minuscules, animations discrètes.
-- Avant le shift : heure en direct, tournée, jour, départ conseillé, fin estimée, bouton Démarrer. Ni fiche, ni bouton GPS, ni retard.
-- Pendant : uniquement le prochain établissement, sans défilement. Progression, chrono, pause ; numéro, nom, adresse, horaires, arrivée, trajet, parking, remarques, matériel, missions. Actions : Waze, Google Maps, Valider, Fermé, Replanifier, Détails.
-- Trajets : carte, position, voiture, prochain arrêt, points proches et raison du choix. Pas une deuxième liste.
+- Très simple : une carte, un panneau blanc, une action principale bleue. Textes de taille normale, ni énormes ni minuscules. Pas d'écran coloré en entier.
+- Avant le shift : jour, départ conseillé, fin estimée, bouton Démarrer.
+- Pendant : carte, trajet et arrivée, nom, adresse, matériel, remarque, trois prochains arrêts à valider directement. Sans défilement. Ni chrono, ni heure de fin, ni retard sur l'accueil. Actions : Waze, Valider, Fermé, Replanifier ; le reste sous « Plus ».
+- Rien d'ouvert avant longtemps : proposer une pause, le temps libre et l'heure du départ.
+- Trajets : carte des cinq prochains arrêts, réorganisation ; raison du choix, matériel et jours suivants sous « Plus ».
 
 ## Shift
 
 - Démarrer enregistre l'heure réelle, demande le GPS, vérifie les contraintes et recalcule depuis maintenant. Commencer à 10h20 au lieu de 9h n'est pas un retard.
 - Une vraie pause dure au moins 15 minutes. Plus courte, elle compte comme du travail et n'apparaît pas dans les heures ; les heures brutes restent enregistrées.
 - Plusieurs pauses, reprise, fin, reprise exceptionnelle, correction des heures, historique.
-- En pause : seulement « En pause » et « Reprendre le shift ». Temps effectif suspendu, puis recalcul.
+- En pause : « En pause », « Reprendre le shift », « Terminer », et l'heure du départ si la pause a été proposée. Temps effectif suspendu, puis recalcul.
 - Le chrono reste juste si l'app est fermée.
 
 ## Statuts
@@ -92,7 +93,7 @@ Pendant le shift, app ouverte : écoute continue, et nouvelle demande toutes les
 
 ## Liste
 
-Tous les jours consultables. Ligne compacte : numéro d'origine (fixe, indépendant de l'ordre), nom, statut, heure, F2F, Waze, validation. Dépliée : toutes les actions. Sections À faire, À revoir, Fermés, Validés. Arrêt actif en premier, reportés réellement déplacés, validés en vert et en bas, retard en rouge seulement pendant la journée active.
+Tous les jours consultables. Une ligne : heure, nom, rond à toucher pour valider. Toucher le nom ouvre toutes les actions, Waze compris. Arrêt actif en premier, puis À faire et À revoir ; validés et fermés repliés en bas sous « terminés ».
 
 ## Matériel
 

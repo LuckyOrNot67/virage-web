@@ -62,10 +62,10 @@ let vuEcran=''
 function actualiser(){
  routeCache=null;noterRoute()
  if(modal.open||swipe)return
- if(page===1)return render()
+ if(page===1)return doigts.size?0:render()
  if(page!==0)return tick()
  const k=(pending()[0]?.id||'')+bandeauIci()+gpsMsg
- if(k!==vuEcran){vuEcran=k;render()}else tick()
+ if(k!==vuEcran){vuEcran=k;render()}else{tick();peindreCarte()}
 }
 function refreshRoute(){
  routeCache=null
@@ -177,7 +177,6 @@ const minuteDe=t=>{const [h,m]=new Date(t).toLocaleTimeString('fr-BE',{hour:'2-d
 function gpsSwitch(){
  db.gpsEnabled=!db.gpsEnabled;save();connect();render()
 }
-function gpsButton(){return '<button class="light loc" onclick="gpsSwitch()">'+I('gps')+(db.gpsEnabled?'Désactiver le GPS':'Activer le GPS')+'</button>'}
 const regles=source.regles||{}
 const duree=p=>regles.durees?.[p.id]||(p.f2f?10:7)
 const nomJour=d=>(days[d]||'').split(' ')[0].toLowerCase()
@@ -387,14 +386,9 @@ const dureeTexte=n=>{n=Math.round(n);const h=Math.floor(n/60),m=n%60;return (h?h
 function travelText(c){return (c.walk?c.materiel?'À pied par la voiture':'À pied':c.mode==='inconnu'?'Trajet':'En voiture')+' · ≈ '+dureeTexte(c.drive)}
 function tripSummary(p){
  const r=plan(),c=r?.result[0]
- if(!c||c.km===null){
-  const msg=c&&r.S.xy?'Adresse à vérifier':gpsMsg||(!db.gpsEnabled?'GPS désactivé':'En attente du GPS')
-  return '<b>'+esc(msg)+'</b><small>Passage prévu vers '+(c?hm(c.m):esc(p.time))+' · durée du trajet indisponible</small>'
- }
- if(surPlace(p))return '<div class="row"><b>'+I('ok')+' Tu es sur place</b><strong>'+clock()+'</strong></div><small>Valide quand c’est fait</small>'
- const delta=c.m-plannedMinute(p)
- const note=c.wait?'Passage à '+hm(c.m):c.marge<20?'Ferme à '+hm(c.end):c.materiel&&c.walk?'Panier à reprendre · '+dureeTexte(c.retour)+' jusqu’à la voiture':c.parking?(c.retour>1?'voiture à ≈ '+dureeTexte(c.retour)+' · ':'')+'dont '+c.parking+' min pour se garer':'Prévu à '+hm(plannedMinute(p))
- return '<div class="row"><b>'+travelText(c)+'</b><strong class="'+(delta>0?'late':delta<0?'early':'')+'">Arrivée '+hm(c.arrival)+'</strong></div><small>'+note+(delta?' · '+dureeTexte(Math.abs(delta))+' '+(delta>0?'de retard':'d’avance'):' · à l’heure')+'</small>'
+ if(surPlace(p))return '<b>'+I('ok')+'Tu es sur place</b>'
+ if(!c||c.km===null)return '<b>'+esc(c&&r.S.xy?'Adresse à vérifier':gpsMsg||(!db.gpsEnabled?'GPS désactivé':'En attente du GPS'))+'</b>'+(c?'<span>passage vers '+hm(c.m)+'</span>':'')
+ return '<b>'+dureeTexte(c.drive)+(c.walk?' à pied':c.mode==='inconnu'?'':' en voiture')+'</b><span>arrivée '+hm(c.arrival)+'</span>'+(c.wait?'<em>Ouvre à '+hm(c.m)+'</em>':c.marge<20?'<em class="late">Ferme à '+hm(c.end)+'</em>':c.materiel&&c.walk?'<em>Passe prendre un panier</em>':'')
 }
 function finTexte(){
  const r=plan();if(!r||!r.result.length)return ''
@@ -414,13 +408,17 @@ function pourquoi(c,r){
  return l.join(' ')
 }
 function route(){
- const s=session(),r=plan(),c=r?.result[0]
- if(!r||s.state!=='on'){$('view').innerHTML='<section class="card home pad"><h2>Prochain trajet</h2><p>Démarre le shift : le parcours se calcule depuis ta position et l’heure réelle.</p><div class="actions">'+gpsButton()+'</div></section>';return}
- const b=boucle(),dec=(s.decisions||[]).slice(-4).reverse()
- $('view').innerHTML='<section class="card home pad"><h2>Prochain trajet</h2><p class="thin">'+sourceLabel()+' · '+finTexte()+'</p>'+(c?'<div class="next"><h3>'+esc(c.p.name)+'</h3><p>'+esc(c.p.addr)+'</p><b>'+(c.km===null?'Position à confirmer':travelText(c)+(c.km?' · '+c.km.toFixed(1).replace('.',',')+' km':''))+'</b></div><p>'+pourquoi(c,r)+'</p>'+links(c.p.addr,c.p.id):'<p>Plus de point à faire aujourd’hui.</p>')
- +(b.length?'<div class="next"><b>'+(b.length>1?'Boucle à pied · '+b.length+' arrêts':'À préparer')+'</b><p>'+(b.length>1?b.map(x=>esc(x.p.name)).join(' → '):'')+'</p><p>'+materiel(b)+'</p></div>':'')
- +(dec.length?'<h3 style="margin:14px 0 4px">Derniers choix</h3>'+dec.map(d=>'<p class="logs">'+new Date(d.at).toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels'})+' · '+esc(d.texte)+'</p>').join(''):'')
- +'<div class="actions"><button onclick="reorganiser()">Réorganiser la journée</button><button onclick="joursSuivants()">Jours suivants</button></div><div class="actions">'+gpsButton()+'</div><small>'+(r.sim.retourVoiture>1?'Dernier arrêt à '+dureeTexte(r.sim.retourVoiture)+' à pied de la voiture. ':'')+'Durées calculées sur les vraies rues, sans trafic en direct. Pause et fin coupent le GPS. Trajets © <a class="lien" target="_blank" rel="noopener" href="https://www.openstreetmap.org/fixthemap">OpenStreetMap</a>, FOSSGIS.</small></section>'
+ const s=session(),r=plan(),l=(r?.result||[]).slice(0,5)
+ if(!r||s.state!=='on'){$('view').innerHTML='<div class="home">'+fondCarte()+panneau('<h2 class="nom">Ta route</h2><p class="doux">Elle s’affiche dès que le shift est lancé.</p>')+'</div>';return}
+ const bouton='<button id="recentrer" class="flottant bas" aria-label="Recentrer la carte" '+(vueCarte?'':'hidden')+' onclick="recentrer()">'+I('gps')+'</button>'
+ $('view').innerHTML='<div class="home">'+fondCarte(bouton)+panneau(l.length?'<ol class="etapes">'+l.map((c,i)=>'<li><i>'+(i+1)+'</i><button class="pasNom" onclick="fullPoint('+c.p.id+')">'+esc(c.p.name)+'</button><time>'+hm(c.m)+'</time></li>').join('')+'</ol><div class="cmd deux"><button class="plein" onclick="reorganiser()">Réorganiser ma route</button><button class="doublee court" onclick="plusRoute()">Plus</button></div>':'<h2 class="nom">Plus d’arrêt aujourd’hui</h2><div class="cmd"><button class="calme" onclick="joursSuivants()">Voir les jours suivants</button></div>')+'</div>'
+}
+function plusRoute(){
+ const s=session(),r=plan(),c=r?.result[0],b=boucle(),dec=(s.decisions||[]).slice(-4).reverse()
+ show('Ma route',(c?'<h3>Pourquoi '+esc(c.p.name)+'</h3><p class="doux">'+pourquoi(c,r)+'</p>':'')
+ +(b.length?'<h3>'+(b.length>1?'Boucle à pied · '+b.length+' arrêts':'À préparer')+'</h3><p class="doux">'+(b.length>1?b.map(x=>esc(x.p.name)).join(' → ')+'<br>':'')+materiel(b)+'</p>':'')
+ +(dec.length?'<h3>Derniers choix</h3>'+dec.map(d=>'<p class="logs">'+new Date(d.at).toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels'})+' · '+esc(d.texte)+'</p>').join(''):'')
+ +'<div class="cmd"><button class="doublee" onclick="joursSuivants()">Jours suivants</button><button class="calme" onclick="gpsSwitch();modal.close()">'+(db.gpsEnabled?'Désactiver le GPS':'Activer le GPS')+'</button></div><p class="doux petit">'+sourceLabel()+' · '+finTexte()+'<br>'+(r?.sim.retourVoiture>1?'Dernier arrêt à '+dureeTexte(r.sim.retourVoiture)+' à pied de la voiture. ':'')+'Durées sans trafic en direct. Pause et fin coupent le GPS. Trajets © <a class="lien" target="_blank" rel="noopener" href="https://www.openstreetmap.org/fixthemap">OpenStreetMap</a>, FOSSGIS.</p>')
 }
 function reorganiser(){
  delete session().enRoute
@@ -445,14 +443,18 @@ function joursSuivants(){
  evenement('MULTI_JOURS')
  show('Jours suivants',l.length?'<p class="sheetPlace">Ces points ne passent pas à la date prévue.</p>'+l.map(x=>'<button class="wide" onclick="reporterJour('+x.id+','+x.d+')">'+esc(point(x.id).name)+' → '+nomJour(x.d)+' vers '+hm(x.m)+'</button>').join(''):'<p class="sheetPlace">Tous les points restants ont une place à leur date, d’après les horaires connus.</p>')
 }
-// L'accueil ne rétrécit jamais : il se resserre par paliers, et au besoin les informations défilent au-dessus des boutons.
+// L'accueil tient toujours sur un écran : les arrêts suivants s'effacent un à un si la place manque, jamais les boutons.
 function fitHome(){
- const el=document.querySelector('#view>.home'),c=document.body.classList
- for(const n of [1,2,3])c.remove('serre'+n)
- const infos=el?.querySelector('.infos');if(!infos||page!==0)return
- for(const n of [1,2,3]){if(infos.scrollHeight<=infos.clientHeight+1&&el.scrollHeight<=el.clientHeight+1)return;c.add('serre'+n)}
+ const e=document.querySelector('.home>.panneau');if(!e)return
+ const trop=()=>e.scrollHeight>e.clientHeight+1,l=[...e.querySelectorAll('.suite .pas')]
+ for(const x of l)x.hidden=false
+ e.classList.remove('serre')
+ while(trop()&&l.length>1)l.pop().hidden=true
+ if(trop())e.classList.add('serre')
+ if(trop()&&l.length)l.pop().hidden=true
+ const s=e.querySelector('.suite');if(s)s.hidden=!l.length
 }
-window.addEventListener('resize',fitHome)
+window.addEventListener('resize',()=>{fitHome();peindreCarte()})
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden&&session().state==='on'){if(db.gpsEnabled){gpsDemande=0;if(gpsMsg==='Accès GPS refusé'||watch===null)connect();else{ecouter();demanderPosition()}}refreshRoute()}
 })

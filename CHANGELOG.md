@@ -2,6 +2,15 @@
 
 Format : date, ce qui change pour l'utilisateur, notes techniques, migration éventuelle.
 
+## 29 décembre 2026 — nouveaux écrans (branche, non publié)
+
+- Accueil : vraie carte de Liège avec le trajet, l'arrêt en cours et les trois suivants à valider directement. Plus de chrono, d'heure de fin ni de retard.
+- Liste : une heure, un nom, un rond à cocher. Les arrêts terminés sont repliés en bas.
+- Trajets : carte des cinq prochains arrêts, à déplacer et agrandir. Récap allégé.
+- Rien d'ouvert avant longtemps : une pause est proposée, avec l'heure du départ.
+- Google Maps, fiche, voiture, matériel, heure de fin et fin de shift sont sous « Plus ».
+- Technique : `carte.js`, `fond.js` et `ecran.css` ajoutés, champ `repars` ajouté aux sessions. Pas de migration. Badge TEST retiré.
+
 ## 29 décembre 2026 — position en continu
 
 - Position redemandée toutes les 5 secondes quand l'app est ouverte, et dès qu'on y revient. Le temps de trajet défile en route.

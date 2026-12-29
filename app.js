@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id), modal=$('modal'), esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;').replaceAll('>','&gt;')
-const paths={plan:'M5 5h.1M5 12h.1M5 19h.1M10 5h11M10 12h11M10 19h11',track:'M5 6a3 3 0 1 0 .01 0M19 12a3 3 0 1 0 .01 0M8 9h8a3 3 0 0 0 0-6h-3M16 15H8a3 3 0 0 0 0 6h3',recap:'M4 20V4m0 16h17M9 16v-5m5 5V5m5 11V9',gps:'M12 4a8 8 0 1 0 .01 0M12 9a3 3 0 1 0 .01 0M12 1v3m0 16v3M1 12h3m16 0h3',time:'M12 2a10 10 0 1 0 .01 0M12 6v6l4 2',pin:'M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13M12 6a3 3 0 1 0 .01 0',ok:'M4 12l5 5L20 6',more:'M5 12h.1m6.9 0h.1m6.9 0h.1',chev:'M9 6l6 6-6 6',edit:'M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4',close:'M5 5l14 14M19 5L5 19',plus:'M12 4v16M4 12h16',search:'M10 3a7 7 0 1 0 .01 0M15 15l6 6',waze:'M3 14q2 0 2-4a8 8 0 1 1 8 8H9q-4 0-6-4M10 9h.1m5 0h.1M10 12q3 3 6 0M9 18v2m7-2v2',note:'M5 3h14v14l-4 4H5zM9 8h6M9 12h5'}
+const paths={nav:'M4 11.5L21 3l-8.5 17-2-6.5z',pause:'M9 5v14M15 5v14',plan:'M5 5h.1M5 12h.1M5 19h.1M10 5h11M10 12h11M10 19h11',track:'M5 6a3 3 0 1 0 .01 0M19 12a3 3 0 1 0 .01 0M8 9h8a3 3 0 0 0 0-6h-3M16 15H8a3 3 0 0 0 0 6h3',recap:'M4 20V4m0 16h17M9 16v-5m5 5V5m5 11V9',gps:'M12 4a8 8 0 1 0 .01 0M12 9a3 3 0 1 0 .01 0M12 1v3m0 16v3M1 12h3m16 0h3',time:'M12 2a10 10 0 1 0 .01 0M12 6v6l4 2',pin:'M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13M12 6a3 3 0 1 0 .01 0',ok:'M4 12l5 5L20 6',more:'M5 12h.1m6.9 0h.1m6.9 0h.1',chev:'M9 6l6 6-6 6',edit:'M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4',close:'M5 5l14 14M19 5L5 19',plus:'M12 4v16M4 12h16',search:'M10 3a7 7 0 1 0 .01 0M15 15l6 6',waze:'M3 14q2 0 2-4a8 8 0 1 1 8 8H9q-4 0-6-4M10 9h.1m5 0h.1M10 12q3 3 6 0M9 18v2m7-2v2',note:'M5 3h14v14l-4 4H5zM9 8h6M9 12h5'}
 const I=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
 const clock=()=>new Date().toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels'}),key='virage-liege-20261228'
 // Date de travail : la nuit appartient à la journée commencée la veille, jusqu'à 5h.
@@ -23,11 +23,25 @@ function deferred(p){return p.status==='À faire'&&p.fixed===true&&(p.day!==shif
 function available(p){return p.status==='À faire'&&!deferred(p)}
 const sansCreneau=p=>plan()?.calc[p.id]?.warn==='Sans créneau'
 function waiting(){return ordered().filter(p=>p.status==='À faire'&&(deferred(p)||sansCreneau(p)))}
-function waitingView(){
- const r=plan(),c=r?.result[0]
- if(!c)return '<section class="card pad home"><h2>Plus de créneau aujourd’hui</h2><p>'+(r?.missed.length||0)+' point(s) restent à faire'+(r?.missed.length?' · '+esc(r.calc[r.missed[0].p.id].cause.toLowerCase()):'')+'.</p><button class="wide primary" onclick="joursSuivants()">Trouver une autre date</button><button class="wide" onclick="go(day,3)">Voir la liste</button></section>'
- return '<section class="card pad home"><h2>Prochain arrêt à '+hm(c.m)+'</h2><p class="thin">'+esc(c.p.name)+'. Rien d’autre n’est ouvert d’ici là.</p><button class="wide" onclick="go(day,3)">Voir la liste</button></section>'
+// Plus rien d'ouvert pour l'instant : proposer une pause, avec l'heure du départ.
+function attente(){
+ const r=plan(),c=r?.result[0];if(!c)return null
+ const depart=c.km===null?c.m:Math.max(maintenant(),c.m-Math.max(0,c.arrival-maintenant()))
+ return {c,depart,libre:depart-maintenant()}
 }
+function prendrePause(){const a=attente();if(a)session().repars={m:a.depart,id:a.c.p.id};shift('pause')}
+function waitingView(){
+ const r=plan(),a=attente()
+ if(!a)return '<h2 class="nom">Plus de créneau aujourd’hui</h2><p class="doux">'+(r?.missed.length||0)+' point(s) restent à faire'+(r?.missed.length?' · '+esc(r.calc[r.missed[0].p.id].cause.toLowerCase()):'')+'.</p><div class="cmd"><button class="plein" onclick="joursSuivants()">Trouver une autre date</button><button class="calme" onclick="endShift()">Finir ici</button></div>'
+ const vraie=a.libre>=PAUSE_MIN,n=opportunites()
+ return '<p class="trajet">Rien d’ouvert avant '+hm(a.c.m)+'</p><h2 class="nom">'+(vraie?dureeTexte(a.libre)+' de libre':'Prochain départ à '+hm(a.depart))+'</h2><p class="doux">'+(vraie?'C’est le bon moment pour une pause. ':'')+'Repars à '+hm(a.depart)+' pour '+esc(a.c.p.name)+'.</p><div class="cmd">'+(vraie?'<button class="plein" onclick="prendrePause()">Prendre ma pause</button>':'')+(n.length?'<button class="calme" onclick="proches=opportunites();voirProches()">Avancer '+n.length+' arrêt'+(n.length>1?'s':'')+' proche'+(n.length>1?'s':'')+'</button>':'')+'<button class="calme" onclick="endShift()">Finir ici</button></div>'+suite(0)
+}
+// Les prochains arrêts, sous l'arrêt en cours. Le rond valide directement.
+function suite(depuis){
+ const l=(plan()?.result||[]).slice(depuis,depuis+3)
+ return l.length?'<div class="suite">'+l.map(c=>'<div class="pas"><time>'+hm(c.m)+'</time><button class="pasNom" onclick="fullPoint('+c.p.id+')">'+esc(c.p.name)+'</button>'+rond(c.p)+'</div>').join('')+'</div>':''
+}
+const rond=p=>'<button class="rond" aria-label="Valider '+esc(p.name)+'" onclick="validatePoint('+p.id+')"><i></i></button>'
 function toast(msg,annuler){$('toast').innerHTML=esc(msg)+(annuler?'<button onclick="annulerDernier('+annuler+')">Annuler</button>':'');clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',annuler?7000:3500)}
 function save(){try{localStorage.setItem(key,JSON.stringify(db));copier();programmerCopie();programmerJours()}catch{alert('Stockage indisponible. Copie ton récap avant de fermer.')}}
 function log(p,text,from=day){db.logs.push({id:p?.id,name:p?.name,from,to:p?.day??from,time:clock(),text,at:Date.now()})}
@@ -104,7 +118,7 @@ function suggestion(){
  if(!tasks.length)return ''
  const s=session(day),h=Object.values(s.prevu||{});if(!h.length)return ''
  const first=Math.min(...h),finish=s.finPrevue
- return '<div class="advice">Premier arrêt conseillé à <b>'+hm(first).replace(':','h')+'</b> · Fin estimée vers <b>'+hm(Math.ceil(finish/15)*15).replace(':','h')+'</b></div>'
+ return '<div class="doux">Premier arrêt conseillé à <b>'+hm(first).replace(':','h')+'</b> · Fin vers <b>'+hm(Math.ceil(finish/15)*15).replace(':','h')+'</b></div>'
 }
 // Repair only recorded field actions from this tour, never infer visits from the plan.
 if(!db.applied.includes('workday-r9')){
@@ -139,7 +153,7 @@ function shift(state){
  let s=db.sessions[shiftDay]??={}
  const debut=state==='on'&&!s.state,reprise=state==='on'&&!!s.state
  if(state==='on'&&!s.state)db.gpsEnabled=true
- if(state==='on'){s.date=dateTravail();delete s.enRoute}
+ if(state==='on'){s.date=dateTravail();delete s.enRoute;delete s.repars}
  if(state==='end')rendreEmprunts()
  s.spans??=[]
  if(s.state==='on'){
@@ -171,7 +185,7 @@ function cloreOubli(t){
 }
 function vueOubli(){
  const s=session(),der=Math.max(s.start,...db.logs.filter(l=>l.at>=s.start).map(l=>l.at)),h=t=>new Date(t).toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels'})
- return '<section class="card pad home"><h2>Shift de '+nomJour(shiftDay)+' toujours ouvert</h2><p class="thin">Il n’a pas été terminé. Dernière action à '+h(der)+'.</p><button class="wide primary" onclick="cloreOubli('+der+')">Terminer à '+h(der)+'</button><form onsubmit="event.preventDefault();cloreHeure(this.h.value)"><label>Ou à une autre heure<input name="h" type="time" required></label><button class="wide">Terminer à cette heure</button></form><button class="flat wide" onclick="session().date=dateTravail();save();render()">Je travaille encore</button></section>'
+ return '<section class="panneau"><h2 class="nom">Shift de '+nomJour(shiftDay)+' toujours ouvert</h2><p class="thin">Il n’a pas été terminé. Dernière action à '+h(der)+'.</p><button class="wide primary" onclick="cloreOubli('+der+')">Terminer à '+h(der)+'</button><form onsubmit="event.preventDefault();cloreHeure(this.h.value)"><label>Ou à une autre heure<input name="h" type="time" required></label><button class="wide">Terminer à cette heure</button></form><button class="flat wide" onclick="session().date=dateTravail();save();render()">Je travaille encore</button></section>'
 }
 function cloreHeure(v){
  const s=session(),d=new Date(s.start),depuis=(mins(v)-(mins(d.toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels'})))+1440)%1440
@@ -180,30 +194,28 @@ function cloreHeure(v){
 function endShift(){show('Terminer le shift ?','<p class="thin">Le chrono s’arrêtera et ton récap restera disponible. Tu pourras reprendre ce shift.</p><button class="wide primary" onclick="shift(\'end\')">Terminer maintenant</button><button class="wide" onclick="modal.close()">Annuler</button>')}
 function pickDay(){show('Choisir la tournée',days.slice(0,3).map((d,i)=>'<button class="wide" onclick="shiftDay='+i+';modal.close();go('+i+',0)">'+d+' décembre</button>').join(''))}
 function forecasts(){return liveDay()?plan()?.calc||{}:{}}
-function eta(p){if(!liveDay()){const s=session(p.day),m=s.state?null:s.prevu?.[p.id];return m!=null?'vers '+hm(m):s.impossibles?.includes(p.id)&&!s.state?'pas de créneau ce jour':p.fixed?'Dès '+p.time:''}return '<span data-eta="'+p.id+'">'+p.time+'</span>'}
+function eta(p){if(!liveDay()){const s=session(p.day),m=s.state?null:s.prevu?.[p.id];return m!=null?hm(m):p.fixed?p.time:''}return '<span data-eta="'+p.id+'">'+p.time+'</span>'}
 let lastMinute=clock()
 function tick(){
  if(clock()!==lastMinute&&!modal.open&&!swipe){
  lastMinute=clock()
  if(page!==2&&!(page===3&&document.querySelector('.entry [aria-expanded=true]'))&&!document.activeElement?.matches('input,textarea,select')){routeCache=null;render();return}
  }
- if($('wallClock')){$('wallClock').textContent=liveTime.format(new Date());return}
- if($('elapsed'))$('elapsed').textContent=duration(session())
+ if($('elapsed')&&day===shiftDay)$('elapsed').textContent=duration(session()).slice(0,5).replace(':',' h ')
  const calc=forecasts()
  const band=$('tripStart')
  if(band&&page===0){
   const next=pending()[0]
   if(next&&band.dataset.point&&+band.dataset.point!==next.id&&!modal.open&&!swipe){render();return}
   if(next){
-   const h=tripSummary(next);band.dataset.point=next.id;band.classList.toggle('ici',surPlace(next))
+   const h=tripSummary(next);band.dataset.point=next.id;band.classList.toggle('ici',surPlace(next));$('valider')?.classList.toggle('vert',surPlace(next))
    if(band.innerHTML!==h&&band.dataset.h!==h){band.dataset.h=h;band.innerHTML=h;fitHome()}
   }
  }
  document.querySelectorAll('[data-eta]').forEach(el=>{
   const v=calc[el.dataset.eta];if(!v)return
-  el.className=v.delta>0||v.warn.includes('Fermeture')?'late':v.delta<0?'early':''
-  el.textContent=hm(v.m)+(v.delta?' ('+(v.delta>0?'+':'−')+Math.abs(v.delta)+' min)':'')
-  if(el.closest('.hero')&&$('timing'))$('timing').textContent='Prévu à '+point(+el.dataset.eta).time+(v.warn?' · '+v.warn:'')
+  el.className=v.warn.includes('Fermeture')?'late':''
+  el.textContent=hm(v.m)
  })
 }
 // Enregistre un passage réel. Instantané et local : le recalcul et l'IA viennent après.
@@ -347,7 +359,7 @@ function noteFor(id){
 let swipe=null
 $('view').addEventListener('touchstart',e=>{
  swipe=null
- if(page!==0||session().state!=='on'||!pending().length||e.touches.length!==1||!e.target.closest('.card')||e.target.closest('button,a'))return
+ if(page!==0||session().state!=='on'||!pending().length||e.touches.length!==1||!e.target.closest('.panneau')||e.target.closest('button,a'))return
  let {clientX:x,clientY:y}=e.touches[0]
  if(x>30&&x<innerWidth-30)swipe={x,y,id:pending()[0].id}
 },{passive:true})
@@ -357,32 +369,29 @@ $('view').addEventListener('touchend',e=>{
  let t=e.changedTouches[0]
  if(start.x-t.clientX>95&&Math.abs(start.y-t.clientY)<38)validatePoint(start.id)
 },{passive:true})
-const liveTime=new Intl.DateTimeFormat('fr-BE',{timeZone:'Europe/Brussels',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
+const panneau=(html,classe='')=>'<section class="panneau '+classe+'">'+html+'</section>'
 function welcome(){
- $('view').innerHTML=`<section class="clockStart"><div><b>Liège · ${days[day]} décembre</b>${suggestion()}</div><time id="wallClock" aria-label="Heure actuelle">${liveTime.format(new Date())}</time><button class="primary" onclick="shift('on')">Démarrer le shift</button>${bandeauVersion()}</section>`
+ const n=list().filter(p=>p.status==='À faire').length
+ $('view').innerHTML='<div class="home">'+fondCarte()+panneau('<p class="trajet">Liège · '+n+' arrêt'+(n>1?'s':'')+'</p><h2 class="nom">'+days[day]+' décembre</h2>'+suggestion()+'<div class="cmd"><button class="plein" onclick="shift(\'on\')">Démarrer le shift</button><button class="calme" onclick="pickDay()">Changer de journée</button></div>'+bandeauVersion())+'</div>'
 }
 function home(a,p,n){
- if(!pts.length){$("view").innerHTML=`<section class="clockStart"><div><b>VIRAGE · LIÈGE</b><h1>Ta tournée</h1><p>Importe ton fichier JSON sur cet appareil.</p></div><div style="width:100%"><button class="wide" onclick="document.getElementById('tripfile').click()">Importer ma tournée</button><input id="tripfile" type="file" hidden accept=".json,application/json" onchange="loadTrip(this.files[0])"><button class="light wide" style="margin-top:12px" onclick="edit()">Ajouter un point</button></div></section>`;return}
- if(!session().state)return welcome(a,p||waiting()[0])
+ if(!pts.length){$('view').innerHTML='<div class="home">'+panneau('<h2 class="nom">Ta tournée</h2><p class="doux">Importe ton fichier JSON sur cet appareil.</p><div class="cmd"><button class="plein" onclick="$(\'tripfile\').click()">Importer ma tournée</button><input id="tripfile" type="file" hidden accept=".json,application/json" onchange="loadTrip(this.files[0])"><button class="calme" onclick="edit()">Ajouter un point</button></div>')+'</div>';return}
+ if(!session().state)return welcome()
  if(oublie()){$('view').innerHTML='<div class="home">'+vueOubli()+'</div>';return}
- let s=session(),running=s.state==='on',pause=s.state==='pause',ended=s.state==='end'
- const traites=a.filter(x=>x.status!=='À faire').length
- let top='<div class="topprogress"><div class="row"><b>'+days[day]+' déc. · Liège</b><span>'+traites+' / '+a.length+' traités · '+n+' validés</span></div><div class="bar"><div style="width:'+100*traites/(a.length||1)+'%"></div></div>'+(running&&!locating()?'<div class="row finLigne"><span>'+finTexte()+'</span><span id="reflexion" class="reflexion" '+(reflexion?'':'hidden')+'>Optimisation de la suite…</span></div>':'')+'</div>'
- let html=''
- if(locating()){
- $('view').innerHTML='<div class="home">'+top+'<section class="card pad" role="status"><div class="spinner"></div><h2>Calcul du premier arrêt…</h2><p>Recherche de ta position</p></section></div>'
- return
+ const s=session(),running=s.state==='on',pause=s.state==='pause',traites=a.filter(x=>x.status!=='À faire').length
+ const dessus='<button class="pastille" aria-label="'+traites+' arrêts traités sur '+a.length+'" onclick="go(day,3)"><b>'+traites+'</b>/'+a.length+'<span id="reflexion" '+(reflexion?'':'hidden')+'>Optimisation…</span></button>'+(running?'<button class="flottant" aria-label="Mettre en pause" onclick="shift(\'pause\')">'+I('pause')+'</button>':'')
+ let html
+ if(locating())html='<div role="status"><div class="spinner"></div><h2 class="nom">Calcul du premier arrêt…</h2><p class="doux">Recherche de ta position</p></div>'
+ else if(running&&p){
+  const ici=surPlace(p)
+  html=bandeauIci()+bandeauProche()+'<div class="trajet'+(ici?' ici':'')+'" id="tripStart">'+tripSummary(p)+'</div>'+brief(p,ici)+suite(1)
  }
- if(running&&!p&&waiting().length){
- $('view').innerHTML='<div class="home">'+top+waitingView()+'<button class="flat wide" onclick="endShift()">Terminer le shift</button></div>';return
+ else if(running&&waiting().length)html=bandeauIci()+waitingView()
+ else{
+  const reste=a.filter(x=>x.status==='À faire').length,q=pause&&s.repars&&point(s.repars.id)
+  html='<h2 class="nom">'+(pause?'En pause':running?'Tournée parcourue':'Shift terminé')+'</h2><p class="doux">'+(q?'Repars à '+hm(s.repars.m)+' pour '+esc(q.name)+'.':reste?reste+' arrêt'+(reste>1?'s':'')+' à faire':'Tout est traité.')+'</p>'+bandeauVersion()+'<div class="cmd">'+(running?'':'<button class="plein" onclick="shift(\'on\')">Reprendre le shift</button>')+(pause?'':'<button class="calme" onclick="go(day,2)">Voir le récap</button>')+(running||pause?'<button class="calme" onclick="endShift()">Terminer le shift</button>':'<button class="calme" onclick="pickDay()">Changer de journée</button>')+'</div>'
  }
- if(running&&p)html='<div class="tripStart'+(surPlace(p)?' ici':'')+'" id="tripStart">'+tripSummary(p)+'</div><div class="pad">'+brief(p)+'</div>'
- else {
- let title=pause?'En pause':ended?'Shift terminé':running?'Tournée parcourue':'Tournée de Liège'
- let action=pause||ended?'Reprendre le shift':'Démarrer le shift'
- html='<div class="pad intro"><h2>'+title+'</h2><p class="thin">'+(pause?'Moins de 15 minutes : pas comptée comme une pause. ':ended&&s.begin?'Temps travaillé · '+duration(s)+' · ':'')+pending().length+' arrêt(s) à faire</p>'+(!running&&(!ended||p||waiting().length)?'<button class="wide primary" onclick="shift(\'on\')">'+action+'</button>':'')+(ended||running?'<button class="wide" onclick="go(day,2)">Voir le récap</button>':'')+(!running&&!pause?'<button class="flat wide" onclick="pickDay()">Changer de journée</button>':'')+'</div>'
- }
- $('view').innerHTML='<div class="home">'+top+(running?bandeauIci():'')+(running&&p?bandeauProche():'')+bandeauVersion()+'<section class="card'+(running&&p?' arret':'')+'">'+html+'</section>'+ '<div class="footOps">'+(running?'<button class="flat" onclick="maSituation()">Voiture · matériel · fin</button>':'')+(running||pause?'<button class="flat" onclick="endShift()">Terminer le shift</button>':'')+'</div><small class="locState">'+(running?sourceLabel():'')+'</small>'+'</div>'
+ $('view').innerHTML='<div class="home">'+fondCarte(dessus)+panneau(html,running&&p?'arret':'')+'</div>'
 }
 function reprendreVoiture(){const s=session();s.voitureAvant=s.voiture;delete s.voiture;delete s.aPied;delete s.voitureDoute;s.voitureSure=false;delete s.enMain;save();recalculer('Voiture reprise',{fort:true});evenement('VOITURE');finish('Voiture reprise · suite recalculée')}
 // Le matériel est dans la voiture : le prochain arrêt avec panier passe par elle.
@@ -431,18 +440,20 @@ function maSituation(){
 }
 function gareIci(){const s=session();s.voiture=fresh();s.voitureSure=true;s.voitureA=clock();delete s.voitureDoute;delete s.enMain;save();recalculer('Recalculé depuis la voiture',{fort:true});evenement('VOITURE');finish('Voiture enregistrée')}
 function paniers(ok){session().sansPanier=!ok;delete session().enMain;save();recalculer(ok?'Paniers repris':'Arrêts sans panier d’abord',{fort:true});evenement('MATERIEL');finish(ok?'Paniers repris':'Arrêts sans panier placés d’abord')}
-function brief(p){
- let el=document.createElement('div');el.innerHTML=detail(p)
- el.querySelector('.row').innerHTML='<b class="eyebrow">N° '+p.id+' · '+esc(p.hours)+(p.checkDay?' · À confirmer':'')+'</b><button class="light" onclick="fullPoint('+p.id+')">Détails</button>'
- el.querySelectorAll('.info').forEach((x,i)=>{if(i>0)x.remove()})
- el.querySelectorAll('.thin:not(.actions),.call').forEach(x=>x.remove())
- if(p.note||p.park)el.querySelector('.kit').insertAdjacentHTML('afterend','<button class="memo" onclick="fullPoint('+p.id+')">'+esc(p.note||'Stationnement · '+parks[p.park])+'</button>')
- // Informations d'un côté, actions de l'autre : si la place manque, seules les informations défilent.
- const infos=document.createElement('div'),cmd=document.createElement('div'),debut=el.querySelector('.actions');infos.className='infos';cmd.className='cmd'
- while(debut&&debut.nextSibling)cmd.append(debut.nextSibling)
- if(debut)cmd.prepend(debut)
- infos.append(...el.childNodes)
- return infos.outerHTML+cmd.outerHTML
+const aPrendre=p=>p.facing==='Non'?'Cartes seules':p.facing==='À confirmer'?'Cartes · panier à vérifier':'1 panier + cartes'
+function brief(p,ici){
+ const q=encodeURIComponent(p.addr+', Belgique'),note=p.note||(p.park?'Stationnement · '+parks[p.park]:'')
+ return '<div class="infos"><button class="fiche" onclick="fullPoint('+p.id+')"><b class="nom">'+esc(p.name)+'</b><span class="doux adresse">'+esc(p.addr)+'</span></button><p class="besoin">'+(p.f2f?'<b class="etiquette">F2F</b>':f2fDoute(p)?'<b class="etiquette">F2F noir ?</b>':'')+aPrendre(p)+'</p>'+(note?'<p class="note">'+esc(note)+'</p>':'')+'</div>'
+ +'<div class="cmd deux"><a class="plein" onclick="partir('+p.id+')" target="_blank" rel="noopener" href="https://www.waze.com/ul?q='+q+'&navigate=yes">'+I('nav')+'Waze</a><button id="valider" class="doublee'+(ici?' vert':'')+'" onclick="validatePoint('+p.id+')">'+I('ok')+'Valider</button></div>'
+ +'<div class="cmd trois"><button onclick="closedForm('+p.id+')">Fermé</button><button onclick="move('+p.id+')">Replanifier</button><button onclick="plus('+p.id+')">Plus</button></div>'
+}
+function plus(id){
+ const p=point(id),o=(icon,t,sub,a)=>'<button class="sheetOption" onclick="'+a+'"><span>'+I(icon)+'</span><span><b>'+t+'</b><small>'+sub+'</small></span>'+I('chev')+'</button>'
+ show('Plus','<div class="sheetChoices">'
+ +'<a class="sheetOption" onclick="partir('+id+')" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.addr+', Belgique')+'"><span>'+I('pin')+'</span><span><b>Google Maps</b><small>'+esc(p.addr)+'</small></span>'+I('chev')+'</a>'
+ +o('note','Fiche de l’établissement','Horaires, consignes, historique','fullPoint('+id+')')
+ +o('track','Voiture, matériel, heure de fin',sourceLabel(),'maSituation()')
+ +o('time','Terminer le shift',finTexte().replace(/<[^>]+>/g,''),'endShift()')+'</div>')
 }
 function fullPoint(id){show('Fiche du point',detail(point(id))+historyFor(id))}
 function timesCard(){
@@ -451,7 +462,7 @@ function timesCard(){
  let s=session(i),spans=s.spans?.length?horaires(s).l:s.begin?[{start:s.begin,end:s.end||(s.state==='pause'?'pause en cours':null)}]:[]
  if(spans.length)lines.push(days[i].split(' ')[0]+' : '+spans.map(v=>v.start.replace(':','h')+' – '+(v.end?v.end.replace(':','h'):'en cours')).join(' / '))
  }
- return '<section class="card pad home hours"><h2>Mes horaires</h2>'+(lines.length?'<pre id="hoursText" contenteditable="plaintext-only" spellcheck="false">'+esc('Hello, voici mes heures.\n\n'+lines.join('\n'))+'</pre><div class="actions"><button class="primary" onclick="copyText(1)">Copier les heures</button><button onclick="shareText(1)">Partager</button></div>':'<p>Aucun shift démarré.</p>')+'</section>'
+ return '<section class="bloc"><h3>Mes heures</h3>'+(lines.length?'<pre id="hoursText" contenteditable="plaintext-only" spellcheck="false">'+esc('Hello, voici mes heures.\n\n'+lines.join('\n'))+'</pre><div class="cmd deux"><button class="plein" onclick="shareText(1)">Partager</button><button class="doublee" onclick="copyText(1)">Copier</button></div>':'<p class="doux">Aucun shift démarré.</p>')+'</section>'
 }
 function recap(){
  let a=list(),s=session(day),logs=db.logs.filter(l=>l.id&&l.from===day&&!l.text.startsWith('Planning ·')),valid=a.filter(p=>p.status==='Validé'),exceptions=[],notes=[]
@@ -472,19 +483,20 @@ function recap(){
   if(p.day!==day&&p.status==='À faire')exceptions.push(txt)
  }
  let content=logs.length||valid.length||exceptions.length
- if(!content){$('view').innerHTML='<section class="card pad home"><h2>Récap vide</h2><p class="thin">Tes validations, fermetures, reports et notes apparaîtront ici au fil de ta tournée.</p></section>'+timesCard()+bilan();return}
+ if(!content){$('view').innerHTML=bilanHaut(a)+'<section class="bloc"><h3>Mon récap</h3><p class="doux">Il se remplira au fil de tes validations.</p></section>'+timesCard()+bilan();return}
  let lines=['Hello Greg, voici mon récap du routing de '+days[day].split(' ')[0].toLowerCase()+'.']
 
  let complete=!a.some(p=>p.status==='À faire')||s.state==='end'
  lines.push('',complete?(exceptions.length?'Tout est validé sauf':'Tout est validé.'):(valid.length+(valid.length===1?' point validé pour le moment.':' points validés pour le moment.')))
  if(exceptions.length)lines.push(...exceptions.map(x=>'• '+x))
  if(notes.length)lines.push('','Notes',...notes.map(x=>'• '+x))
- $('view').innerHTML='<section class="card pad home"><h2>Récap du jour</h2><div class="actions"><button class="primary" onclick="copyText()">Copier</button><button onclick="shareText()">Partager</button></div><pre id="report" contenteditable="plaintext-only" spellcheck="false" aria-label="Récap modifiable">'+esc(lines.join('\n'))+'</pre>'+(valid.length?'<details><summary>Points validés ('+valid.length+')</summary>'+valid.map(p=>'<p class="leg">'+esc(p.name)+' · Validé '+esc(logs.filter(l=>l.id===p.id&&l.text.includes('→ Validé')).at(-1)?.time||'')+'</p>').join('')+'</details>':'')+(serveurActif()?'<button class="flat" onclick="reformuler()">Reformuler</button>':'')+'<small>Touche le texte pour le corriger avant de le copier.</small></section>'+timesCard()+bilan()
+ $('view').innerHTML=bilanHaut(a)+'<section class="bloc"><h3>Mon récap</h3><pre id="report" contenteditable="plaintext-only" spellcheck="false" aria-label="Récap modifiable">'+esc(lines.join('\n'))+'</pre><div class="cmd deux"><button class="plein" onclick="shareText()">Partager</button><button class="doublee" onclick="copyText()">Copier</button></div>'+(serveurActif()?'<button class="calme" onclick="reformuler()">Reformuler</button>':'')+'</section>'+timesCard()+bilan(valid,logs)
 }
+const bilanHaut=a=>{const n=x=>a.filter(p=>p.status===x).length,t=a.filter(p=>p.status!=='À faire').length;return '<section class="bilan"><h2>'+t+' <span>sur '+a.length+'</span></h2><div class="barre"><i style="width:'+100*t/(a.length||1)+'%"></i></div><p><span class="point vert"></span>'+n('Validé')+' validé'+(n('Validé')>1?'s':'')+'<span class="point rouge"></span>'+n('Fermé')+' fermé'+(n('Fermé')>1?'s':'')+'</p></section>'}
 // Historique complet, personnel : jamais dans le récap.
-function bilan(){
- const a=list(),s=session(day),l=db.logs.filter(l=>l.from===day||l.to===day),n=x=>a.filter(p=>p.status===x).length
- return '<section class="card pad home hours"><h2>Bilan personnel</h2><p>'+a.filter(p=>p.status!=='À faire').length+' traités sur '+a.length+' · '+n('Validé')+' validés · '+n('Fermé')+' fermés'+(a.some(p=>p.reste?.length)?' · '+a.filter(p=>p.reste?.length).length+' en partie':'')+'</p>'+(s.begin?'<p>Temps travaillé · '+duration(s)+'</p>':'')+'<details><summary>Historique détaillé ('+l.length+')</summary>'+l.slice().reverse().map(x=>'<div class="logs">'+esc(x.time)+' · '+esc(x.name)+' · '+esc(x.text)+'</div>').join('')+'</details><div class="actions"><button onclick="sauvegardes()">Sauvegardes</button><button onclick="reglageIA()">Assistance</button></div></section>'
+function bilan(valid=[],logs=[]){
+ const s=session(day),l=db.logs.filter(l=>l.from===day||l.to===day)
+ return '<section class="bloc menu">'+(s.begin?'<p class="ligne">Temps travaillé<span id="elapsed">'+duration(s).slice(0,5).replace(':',' h ')+'</span></p>':'')+(valid.length?'<details><summary>Points validés</summary>'+valid.map(p=>'<p class="logs">'+esc(logs.filter(l=>l.id===p.id&&l.text.includes('→ Validé')).at(-1)?.time||'')+' · '+esc(p.name)+'</p>').join('')+'</details>':'')+'<details><summary>Historique</summary>'+l.slice().reverse().map(x=>'<div class="logs">'+esc(x.time)+' · '+esc(x.name)+' · '+esc(x.text)+'</div>').join('')+'</details><button class="ligne" onclick="sauvegardes()">Sauvegardes'+I('chev')+'</button><button class="ligne" onclick="reglageIA()">Assistance'+I('chev')+'</button></section>'
 }
 function detail(p){let phone=p.tel;return '<div class="row"><span class="eyebrow">POINT N° '+p.id+'</span><button aria-label="Modifier" class="flat" style="padding:4px" onclick="edit('+p.id+')">'+I('edit')+'Modifier</button></div>'+((p.status==='À faire'&&p.day!==3)?'<button class="flat thin" onclick="changeTime('+p.id+')">Modifier le jour ou l’heure</button>':'')+'<h2 class="big">'+esc(p.name)+'</h2>'+posters(p)+kit(p)+'<div class="info">'+I('pin')+esc(p.addr)+'</div><div class="info">'+I('time')+esc(p.hours)+(p.checkDay?' · Horaires du jour à confirmer':'')+'</div>'+(p.note?'<div class="info">'+I('note')+esc(p.note)+'</div>':'')+(phone?'<a class="call" href="tel:'+phone+'">Appeler · '+phone+'</a>':'')+(p.park?'<div class="thin">'+park(p.park)+'</div>':'')+(p.day===3?'<p class="notice">Fermé · Ne pas visiter</p>':links(p.addr,p.id)+(p.status==='À faire'?'<button class="wide primary" onclick="validatePoint('+p.id+')">'+I('ok')+'Valider et continuer</button><div class="actions thin"><button onclick="closedForm('+p.id+')">Fermé</button><button onclick="move('+p.id+')">Replanifier</button></div>':'<button class="wide" onclick="resetPoint('+p.id+')">Remettre à faire</button><button class="wide" onclick="noteFor('+p.id+')">Ajouter une note</button>'))}
 function historyFor(id){return db.logs.filter(l=>l.id===id).reverse().map(l=>'<div class="logs">'+days[l.from]+' · '+l.time+' '+esc(l.text)+'</div>').join('')}
@@ -522,16 +534,20 @@ function rows(){
  let s=''
  const current=liveDay()?pending()[0]:null,calc=plan()?.calc||{}
  const visible=ordered().filter(p=>(p.id+' '+(p.f2f?'f2f face to face affiches toilettes ':'')+p.name+' '+p.addr+' '+p.status+' '+(p.facing==='Non'?'cartes seules':'panier')).toLowerCase().includes(filter.toLowerCase()))
- const groups=day===3?[['Exclus','Exclu']]:[['À faire','À faire'],['À revoir','À revoir'],['Fermés','Fermé'],['Validés','Validé']]
- for(const [title,status] of groups){
- const items=visible.filter(x=>x.status===status),done=status==='Validé'
- if(!items.length&&(filter||!['Validé','À faire'].includes(status)))continue
- s+='<h3 class="groupTitle'+(done?' green':'')+'">'+(done?'✓ ':'')+title+' <span>'+items.length+'</span></h3>'
- for(let p of items){
-let link=p.day===3?'':'<a class="quick" onclick="partir('+p.id+')" aria-label="Waze pour '+esc(p.name)+'" target="_blank" rel="noopener" href="https://www.waze.com/ul?q='+encodeURIComponent(p.addr+', Belgique')+'&navigate=yes">'+I('waze')+'Waze</a>'
-s+='<div class="entry'+(done?' doneRow':'')+'"><div class="row"><button class="stop '+(p===current?'current':'')+'" aria-expanded="false" onclick="expandStop(this,'+p.id+')"><span class="num">'+p.id+'</span><span class="grow"><b>'+(p.f2f?'<span class="posterTag">F2F</span> ':'')+esc(p.name)+'</b><small class="'+(p.status==='Validé'?'valid':'')+'">'+esc(p===current?'En cours':p.status!=='À faire'?(p.reste?.length?'Fait en partie':p.status):calc[p.id]?.warn==='Sans créneau'?calc[p.id].cause:deferred(p)||p.auto?'Replanifié':p.status)+(p.time&&calc[p.id]?.warn!=='Sans créneau'?' · '+(p.status==='À faire'?(deferred(p)?'dès '+p.time+(p.until?' – '+p.until:'')+(calc[p.id]?' · vers '+hm(calc[p.id].m):''):eta(p)):db.logs.filter(l=>l.id===p.id&&l.result===p.status).at(-1)?.time||p.time):'')+'</small></span>'+I('chev')+'</button>'+(p.status==='À faire'?'<button class="checkNow" aria-label="Valider '+esc(p.name)+'" onclick="validatePoint('+p.id+')">'+I('ok')+'</button>':'')+link+'</div><div class="pad" hidden></div></div>'}
+ const ligne=p=>{
+  const fait=p.status!=='À faire',c=calc[p.id],sans=c?.warn==='Sans créneau'
+  const heure=fait?db.logs.filter(l=>l.id===p.id&&l.result===p.status).at(-1)?.time:sans||p.day===3?'':eta(p)
+  const etat=p===current?'Maintenant':p.day===3?'Exclu':fait?(p.reste?.length?'Fait en partie':p.status):sans?c.cause:deferred(p)?'Replanifié dès '+p.time+(p.until?' – '+p.until:''):p.auto?'Replanifié':''
+  return '<div class="entry'+(p===current?' encours':'')+(fait?' fait':'')+'"><div class="pas"><time>'+(/^\d\d:\d\d$|^</.test(heure||'')?heure:'')+'</time><button class="pasNom stop" aria-expanded="false" onclick="expandStop(this,'+p.id+')"><span>'+esc(p.name)+(p.f2f?' <b class="etiquette">F2F</b>':'')+'</span>'+(etat?'<small'+(p.status==='Fermé'?' class="late"':'')+'>'+esc(etat)+'</small>':'')+'</button>'+(p.status==='À faire'?rond(p):'<span class="rond '+(p.status==='Validé'?'valide':'')+'">'+(p.status==='Validé'?I('ok'):p.day===3||p.status==='Fermé'?I('close'):'')+'</span>')+'</div><div class="depli" hidden></div></div>'
  }
-$('rows').innerHTML=s||'<p class="pad">Aucun point trouvé.</p>';tick()}
+ const parmi=f=>visible.filter(f),afaire=parmi(p=>p.status==='À faire'),revoir=parmi(p=>p.status==='À revoir'),finis=parmi(p=>['Validé','Fermé'].includes(p.status))
+ if(day===3)s=visible.map(ligne).join('')
+ else{
+  s=afaire.map(ligne).join('')+(revoir.length?'<h3 class="groupe">À revoir</h3>'+revoir.map(ligne).join(''):'')
+  if(finis.length){const v=finis.filter(p=>p.status==='Validé').length;s+='<details class="finis" '+(filter||finisOuverts?'open':'')+' ontoggle="if(!filter)finisOuverts=this.open"><summary>'+finis.length+' terminé'+(finis.length>1?'s':'')+'<small>'+v+' validé'+(v>1?'s':'')+' · '+(finis.length-v)+' fermé'+(finis.length-v>1?'s':'')+'</small></summary>'+finis.map(ligne).join('')+'</details>'}
+ }
+$('rows').innerHTML=s||'<p class="doux vide">Aucun point trouvé.</p>';tick()}
+let finisOuverts=false
 function expandStop(button,id){let box=button.parentElement.nextElementSibling;box.hidden=!box.hidden;button.setAttribute('aria-expanded',String(!box.hidden));box.innerHTML=box.hidden?'':detail(point(id))+historyFor(id)}
 function rememberNext(){
  // Nouvelle journée : l'app restée ouverte change de jour si aucun shift n'est en cours.
@@ -547,19 +563,18 @@ function rememberNext(){
  const id=pending()[0]?.id
  if(s.pin!==id){s.pin=id;save()}
 }
-if(CONFIG.essai)document.querySelector('.brand').insertAdjacentHTML('beforeend','<span class="essai">TEST</span>')
-function render(){rememberNext();document.body.classList.toggle('screenHome',page===0);paint();tick();fitHome()}
+function render(){rememberNext();document.body.className=['ecranAccueil','ecranTrajets','','ecranListe'][page];paint();tick();fitHome();peindreCarte()}
 function paint(){
 $('nav').innerHTML=[['Accueil',0,'pin'],['Liste',3,'plan'],['Trajets',1,'track'],['Récap',2,'recap']].map(([t,i,k])=>'<button class="'+(page===i?'active':'')+'" onclick="go('+(day===3&&i!==3?0:day)+','+i+')">'+I(k)+t+'</button>').join('')
 $('tabs').innerHTML=days.map((t,i)=>'<button class="'+(day===i?'active':'')+'" onclick="go('+i+','+(i===3?3:page)+')">'+t+'</button>').join('')
 let a=list(),p=pending()[0],n=a.filter(x=>x.status==='Validé').length
 
 document.querySelector('.title').hidden=page===0||page===1
-let state=day===shiftDay?session().state:null
-$('gps').innerHTML=state==='on'||state==='pause'?'<b id="elapsed"></b>'+(state==='on'?'<button class="light" onclick="shift(\'pause\')">Ⅱ Pause</button>':'<button class="light" onclick="shift(\'on\')">Reprendre</button>'):''
 if(page===2)return recap()
 if(page===1)return route()
-if(page===3){$('view').innerHTML=(day<3&&!session(day).state?suggestion():'')+'<section class="card list"><div class="tools"><div class="row"><h2>'+(day===3?'Exclus':'Itinéraire')+' <small>('+a.length+')</small></h2><div class="row"><button aria-label="Rechercher" onclick="$(\'find\').hidden=!$(\'find\').hidden;$(\'find\').focus();filter=$(\'find\').value=\'\';rows()">'+I('search')+'</button><button class="light" onclick="edit()">'+I('plus')+'Ajouter</button></div></div><input id="find" placeholder="Nom, numéro, adresse ou statut" '+(!filter?'hidden':'')+' value="'+esc(filter)+'" oninput="filter=this.value;rows()"></div><div id="rows"></div></section>';rows();return}
+if(page===3){
+ const reste=a.filter(x=>x.status==='À faire').length
+ $('view').innerHTML='<section class="liste"><div class="tete"><h2>'+(day===3?a.length+' exclus':reste?reste+' arrêt'+(reste>1?'s':'')+' restant'+(reste>1?'s':''):'Tout est fait')+'</h2><button aria-label="Rechercher" onclick="$(\'find\').hidden=!$(\'find\').hidden;$(\'find\').focus();filter=$(\'find\').value=\'\';rows()">'+I('search')+'</button><button aria-label="Ajouter un point" onclick="edit()">'+I('plus')+'</button></div><input id="find" type="search" placeholder="Nom, numéro ou adresse" '+(!filter?'hidden':'')+' value="'+esc(filter)+'" oninput="filter=this.value;rows()">'+(day<3&&!session(day).state?suggestion():'')+'<div id="rows"></div></section>';rows();return}
 home(a,p,n)}
 setInterval(tick,1000);setInterval(()=>{if(session().state==='on')refreshRoute()},30000)
 async function copyText(hours=false){try{await navigator.clipboard.writeText($(hours?'hoursText':'report').innerText);toast(hours?'Heures copiées':'Récap copié')}catch{let r=document.createRange();r.selectNodeContents($(hours?'hoursText':'report'));getSelection().removeAllRanges();getSelection().addRange(r);toast('Texte sélectionné · utilise Copier')}}
