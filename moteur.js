@@ -3,7 +3,7 @@
 // Les heures sont des minutes depuis minuit du jour de travail : 1h du matin après le shift vaut 1500.
 const Moteur=(()=>{
 const JOUR=1440,PARKING=10,ATTENTE_MAX=20,
- ZONE=14,REVENIR=16,        // zone : minutes à pied en moyenne ; coût, en minutes, d'un retour dans une zone quittée
+ ZONE=18,REVENIR=12,        // zone : minutes à pied en moyenne ; coût, en minutes, d'un retour dans une zone quittée
  AVANCE=150,PRUDENCE=.05,   // marge souhaitée avant une fermeture
  PETIT_PAS=8,LOIN_MAX=30,   // un voisin tout proche reste à pied même si la voiture est un peu loin
  MARCHE_MAX=18,LOIN_VOITURE=22, // minutes à pied au plus : un trajet, puis l'éloignement de la voiture
@@ -122,10 +122,10 @@ function zones(points){
 function simuler(S,ordre){
  if(!S.index){S.index=new Map(S.points.map(p=>[p.id,p]));S.zones=zones(S.points)}
  const par=S.index
- const plein=S.portes||SANS_LIMITE,zone=S.zones,vues=new Set()
+ const plein=S.portes||SANS_LIMITE,zone=S.zones,vues=new Map()
  let derniere=-1
  // Déjà au travail ici : partir puis revenir compte comme un retour.
- if(S.engage&&S.xy){if(S.iciDe!==S.index){S.iciDe=S.index;let m=ZONE;S.ici=-1;for(const p of S.points){const k=p.xy?pied(S.xy,p.xy):99;if(k<m){m=k;S.ici=zone.get(p.id)}}}if(S.ici>=0){derniere=S.ici;vues.add(derniere)}}
+ if(S.engage&&S.xy){if(S.iciDe!==S.index){S.iciDe=S.index;let m=ZONE;S.ici=-1;for(const p of S.points){const k=p.xy?pied(S.xy,p.xy):99;if(k<m){m=k;S.ici=zone.get(p.id)}}}if(S.ici>=0){derniere=S.ici;vues.set(derniere,S.depart)}}
  let t=S.depart,xy=S.xy,v=S.voiture,main=S.enMain??plein,cout=0
  const r={etapes:[],manques:[],attente:0,trajet:0,marche:0,parkings:0,recharges:0,km:0,fin:t}
  const rang=new Map()
@@ -149,9 +149,10 @@ function simuler(S,ordre){
   if(p.rangMin&&n<p.rangMin)cout+=150*(p.rangMin-n)
   if(S.sansPanier&&p.panier&&n<4)cout+=30*(4-n)
   if(n===0&&c.attente>ATTENTE_MAX)cout+=60
-  // Revenir dans une zone déjà quittée : fatigant, et souvent plus long que prévu.
+  // Revenir dans une zone quittée pour un point qui y était déjà ouvert. Revenir le soir pour un point du soir est normal.
   const z=zone.get(id)??-1
-  if(z!==derniere){if(z>=0&&vues.has(z))cout+=REVENIR;vues.add(z);derniere=z}
+  if(z>=0){if(z!==derniere&&vues.has(z)&&!((p.pasAvant||0)>vues.get(z))&&p.plages.some(([a,b])=>a<=vues.get(z)&&b>=vues.get(z)+p.duree))cout+=REVENIR;vues.set(z,c.m)}
+  derniere=z
   t=c.m+p.duree;xy=p.xy||xy;v=j.voiture
  }
  r.fin=t;r.voiture=v;r.retourVoiture=pied(xy,v)

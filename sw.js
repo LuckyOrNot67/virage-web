@@ -1,6 +1,6 @@
 // Lancement sans réseau. VERSION et la liste sont mises à jour par « node tests/version.mjs --ecrire ».
-const VERSION='5dcf898a'
-const FICHIERS=["./mobile.css?v=c449d4d5","./config.js?v=2885f536","./data.js?v=4f8116ec","./trajets.js?v=0d6eb94d","./moteur.js?v=b2781685","./sauvegarde.js?v=9acfa188","./routing.js?v=2e754910","./contexte.js?v=14e32e46","./cerveau.js?v=98ca09ff","./app.js?v=7fd067fe","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]
+const VERSION='5a297990'
+const FICHIERS=["./mobile.css?v=c449d4d5","./config.js?v=2885f536","./data.js?v=4f8116ec","./trajets.js?v=0d6eb94d","./moteur.js?v=8b756745","./sauvegarde.js?v=9acfa188","./routing.js?v=2e754910","./contexte.js?v=14e32e46","./cerveau.js?v=98ca09ff","./app.js?v=7cf5c081","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]
 const NOM='virage-'+VERSION
 self.addEventListener('install',e=>e.waitUntil(caches.open(NOM).then(c=>Promise.all(['./',...FICHIERS].map(async f=>{
  const r=await fetch(new Request(f,{cache:'reload'}));if(!r.ok)throw Error(f)

@@ -158,7 +158,10 @@ await Promise.all([
     return p.evaluate(() => { go(1, 2); return /fait en partie, reste : panier/.test($('report').innerText) && !/avance|Ordre|recalcul/i.test($('report').innerText) })
   }),
   check('Point de demain à côté : proposé, puis fait maintenant et compté aujourd’hui', async () => {
-    const p = await open('2026-12-29T16:30:00+01:00', { xy: [50.6421, 5.5684] }); await start(p); if (await p.evaluate(() => opportunites().some(q => q.id === 30))) return false // 30 est fermé le mardi
+    const p = await open('2026-12-29T16:30:00+01:00', { xy: [50.6421, 5.5684] }); await start(p)
+    // Fin d'après-midi réaliste : il ne reste que quelques arrêts, donc du temps pour un voisin.
+    await p.evaluate(() => { for (const q of pts) if (q.day === 1 && ![25, 27, 54, 49, 22, 2].includes(q.id)) q.status = 'Validé'; save(); recalculer('test', { force: true }); render() }); await p.clock.runFor(500)
+    if (await p.evaluate(() => opportunites().some(q => q.id === 30))) return false // 30 est fermé le mardi
     if (!/prévu.? demain/.test(await p.innerText('#view'))) return false
     await p.evaluate(() => { voirProches(); avancer(true) })
     return p.evaluate(() => point(42).day === 1 && point(42).plannedDay === 2 && [42, 43].includes(pending()[0].id))

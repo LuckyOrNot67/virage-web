@@ -403,6 +403,8 @@ function avancer(oui){
  const t=s.enRoute?[s.enRoute]:[]
  routeCache=null;const S=situation()
  adopter(Moteur.optimiser(S,{fixe:[...t,...l.map(p=>p.id)],initial:s.ordre||[]}),'Points proches avancés : '+l.map(p=>p.name).join(', '))
+ // Ton choix reste en tête : le recalcul automatique de la journée ne le repousse pas.
+ s.optCle=cleJour(shiftDay)
  evenement('ANTICIPE',{ids:l.map(p=>p.id)});finish(l.length>1?l.length+' arrêts ajoutés à la suite':l[0].name+' ajouté à la suite')
 }
 function maSituation(){
