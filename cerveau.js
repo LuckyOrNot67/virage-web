@@ -107,7 +107,7 @@ function appliquer(rep,evt){
  const garde=id=>reste.has(id)||!connus.has(id)
  const prop={...d,proposedOrder:(d.proposedOrder||[]).filter(garde),deferredStops:(d.deferredStops||[]).filter(x=>garde(x.id))}
  if(tardive)prop.nextStopId=null
- if(d.decision==='KEEP'||!prop.proposedOrder.length){j.resultat='parcours confirmé';if(d.warnings?.length)noter(d.warnings[0]);return save()}
+ if(d.decision==='KEEP'||!prop.proposedOrder.length){j.resultat='parcours confirmé';const avis=d.warnings?.[0]||(evt.type==='PROXIMITE'?d.explanation:'');if(avis){noter(avis);if(evt.niveau>1&&!modal.open)toast(avis)}return save()}
  const v=Moteur.verifier(S,prop,ici,{premier:tete(S)})
  if(!v.ok)return refuser((tardive?'réponse tardive · ':'')+v.motif)
  if(v.identique&&!v.reports.length){j.resultat='parcours confirmé';return save()}
@@ -151,4 +151,12 @@ async function copieServeur(){
   if(!r.ok||!v.db)throw Error()
   listeCopies=[{at:v.at,logs:v.logs,texte:JSON.stringify(v.db)}];confirmerCopie(v.at)
  }catch{toast('Aucune copie récupérable sur le serveur')}
+}
+// Reformulation facultative du récap : refusée si un établissement manque ou a été ajouté.
+async function reformuler(){
+ const e=$('report'),brouillon=e.innerText;toast('Rédaction en cours…')
+ const r=await demander('daily-report',1,{event:'RECAP',version:0,draft:brouillon})
+ const t=r?.decision?.text,noms=x=>pts.filter(p=>x.includes(p.name)).map(p=>p.id).join()
+ if(!t||noms(t)!==noms(brouillon)){if(r){r.journal.resultat='refusé';r.journal.motif='établissement manquant ou ajouté';save()}return toast('Texte d’origine gardé')}
+ if($('report')===e&&e.innerText===brouillon){e.textContent=t;r.journal.resultat='appliqué';save();toast('Récap reformulé · relis avant de copier')}
 }

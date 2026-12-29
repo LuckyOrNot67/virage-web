@@ -3,29 +3,26 @@
 À mettre à jour à la fin de chaque intervention. Rester court.
 
 **Dernière mise à jour :** 29 décembre 2026, par Claude.
-**En cours :** rien.
+**En cours :** routing et IA, branche `claude/wizardly-mayer-g7mik5`. Ne pas travailler dessus en parallèle.
 
 ## État
 
-Audit terminé, documentation et tests ajoutés. L'application n'a pas été modifiée. La version en ligne était identique à `main` (commit `54f7ef8`) au moment de l'audit.
+Nouveau moteur, événements, replanification, sauvegardes et mode hors ligne développés et testés. Serveur prêt à déployer, jamais déployé. Aucun vrai modèle n'a encore répondu. `main` et la version en ligne sont inchangés.
 
-## Problèmes rencontrés
+## Décisions du propriétaire
 
-- Progression présente uniquement sur le téléphone : impossible de la consulter depuis GitHub.
-- Dix bugs reproduits, détail dans `ROADMAP.md`. B1 concerne le mercredi 30 au soir, B2 et B3 chaque journée.
-- Les heures du lundi ne sont pas dans la restauration : seul l'état « terminé » y figure.
-- Le dépôt public contient la liste des établissements et des consignes, et le code du récap contient un prénom.
+- L'IA a un rôle décisionnel et peut proposer un ordre ; le moteur vérifie.
+- Priorité absolue : ce qui se passe après le démarrage du shift. L'heure de départ conseillée est secondaire.
+- Pas d'assistant de développement dans l'app.
+- Établissements et informations de tournée publics acceptés ; données personnelles privées.
+- Aucune dépense ni publication sans son accord.
 
-## Décisions prises
+## À attendre de lui
 
-- Garder JavaScript sans framework et GitHub Pages.
-- Pas de branche `develop` : `main` et branches courtes.
+- Type d'abonnement Claude, puis compte API et Cloudflare (`serveur/README.md`).
+- Accord pour publier, hors shift.
+- Le « brief 3 » cité dans son dernier message n'a pas été reçu.
 
-## Propositions en attente d'accord
+## Prochaine étape
 
-- Supabase, openrouteservice, Claude (voir `docs/architecture.md`).
-- L'IA renvoie des contraintes, jamais un ordre de passage.
-
-## Prochaine étape recommandée
-
-Phase 1 de la feuille de route : B1, B2, B3, B5, B6, B7, puis copie de secours, puis service worker. Un commit par sujet, publication hors shift.
+Relier l'IA, puis mesurer.

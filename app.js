@@ -201,7 +201,7 @@ function conclure(id,state,memo='',{reste=[]}={}){
  s.avant={id,anchor:s.anchor,voiture:s.voiture,ordre:s.ordre?.slice(),later:Object.fromEntries(pts.filter(q=>q.later>0).map(q=>[q.id,q.later])),avance:p.avance}
  if(cross){p.plannedDay=p.day;p.day=d}
  for(const o of pts)if(o.day===d&&o.later>0)o.later--
- const j=Moteur.trajet(xy,s.voiture||null,geo(p));if(j.mode!=='inconnu'&&j.voiture)s.voiture=j.voiture
+ const j=Moteur.trajet(xy,voitureProche(s.voiture,xy),geo(p));if(j.mode!=='inconnu'&&j.voiture)s.voiture=j.voiture
  delete s.enRoute;delete s.repere;delete p.avance;delete p.motif
  s.ordre=(s.ordre||[]).filter(x=>x!==id);s.pin=s.ordre[0];s.anchor=id;fix=null;lastWatch=0;routeCache=null
  p.status=state
@@ -385,7 +385,7 @@ function avancer(oui){
 function maSituation(){
  const s=session(),xy=fresh(),min=s.voiture&&xy?Moteur.aPied(dist(s.voiture,xy)):null,b=boucle()
  const o=(icon,t,sub,a)=>'<button class="sheetOption" onclick="'+a+'"><span>'+I(icon)+'</span><span><b>'+t+'</b><small>'+sub+'</small></span>'+I('chev')+'</button>'
- show('Ma situation','<div class="sheetChoices">'+(s.voiture?'<a class="sheetOption" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination='+s.voiture.join(',')+'"><span>'+I('gps')+'</span><span><b>Retour à la voiture</b><small>'+(min!=null?'≈ '+min+' min à pied · ':'')+'le prochain arrêt ne change pas</small></span>'+I('chev')+'</a>':'')
+ show('Ma situation','<div class="sheetChoices">'+(voitureProche(s.voiture,xy)?'<a class="sheetOption" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination='+s.voiture.join(',')+'"><span>'+I('gps')+'</span><span><b>Retour à la voiture</b><small>'+(min!=null?'≈ '+min+' min à pied · ':'')+'le prochain arrêt ne change pas</small></span>'+I('chev')+'</a>':'')
  +o('pin','Je suis garé ici',xy?'Enregistrer cette position':'Position GPS nécessaire',xy?'gareIci()':'toast(\'Position GPS indisponible\')')
  +(s.sansPanier?o('ok','J’ai repris des paniers','Les arrêts avec panier redeviennent normaux','paniers(true)'):o('close','Je n’ai plus de paniers','Les arrêts sans panier passent d’abord','paniers(false)'))
  +'</div>'+(b.length?'<p class="supplies">'+(b.length>1?'Prochaine boucle à pied, '+b.length+' arrêts : ':'Prochain arrêt : ')+materiel(b)+'</p>':'')
@@ -442,7 +442,7 @@ function recap(){
  lines.push('',complete?(exceptions.length?'Tout est validé sauf':'Tout est validé.'):(valid.length+(valid.length===1?' point validé pour le moment.':' points validés pour le moment.')))
  if(exceptions.length)lines.push(...exceptions.map(x=>'• '+x))
  if(notes.length)lines.push('','Notes',...notes.map(x=>'• '+x))
- $('view').innerHTML='<section class="card pad home"><h2>Récap du jour</h2><div class="actions"><button class="primary" onclick="copyText()">Copier</button><button onclick="shareText()">Partager</button></div><pre id="report" contenteditable="plaintext-only" spellcheck="false" aria-label="Récap modifiable">'+esc(lines.join('\n'))+'</pre>'+(valid.length?'<details><summary>Points validés ('+valid.length+')</summary>'+valid.map(p=>'<p class="leg">'+esc(p.name)+' · Validé '+esc(logs.filter(l=>l.id===p.id&&l.text.includes('→ Validé')).at(-1)?.time||'')+'</p>').join('')+'</details>':'')+'<small>Touche le texte pour le corriger avant de le copier.</small></section>'+timesCard()+bilan()
+ $('view').innerHTML='<section class="card pad home"><h2>Récap du jour</h2><div class="actions"><button class="primary" onclick="copyText()">Copier</button><button onclick="shareText()">Partager</button></div><pre id="report" contenteditable="plaintext-only" spellcheck="false" aria-label="Récap modifiable">'+esc(lines.join('\n'))+'</pre>'+(valid.length?'<details><summary>Points validés ('+valid.length+')</summary>'+valid.map(p=>'<p class="leg">'+esc(p.name)+' · Validé '+esc(logs.filter(l=>l.id===p.id&&l.text.includes('→ Validé')).at(-1)?.time||'')+'</p>').join('')+'</details>':'')+(serveurActif()?'<button class="flat" onclick="reformuler()">Reformuler</button>':'')+'<small>Touche le texte pour le corriger avant de le copier.</small></section>'+timesCard()+bilan()
 }
 // Historique complet, personnel : jamais dans le récap.
 function bilan(){

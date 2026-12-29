@@ -1,81 +1,52 @@
 # Appels IA
 
-Aucun appel IA n'existe encore. Ce document fixe les contrats ; le texte exact de chaque prompt sera ajouté avec sa version lors du développement.
+Texte exact, version, modèle, effort, limite, schéma, critères et exemple de chaque prompt : `serveur/src/prompts.js`. Modifier un prompt = augmenter sa version et relancer les tests.
 
-## Principe
+L'IA décide, le moteur vérifie. Elle peut proposer un ordre complet ou partiel ; rien n'est appliqué sans `Moteur.verifier()`.
 
-L'IA comprend, le moteur calcule. L'IA ne renvoie **jamais un ordre de passage** : elle renvoie des actions et des contraintes (« pas avant 17h30 », « cette zone d'abord »), et le moteur en déduit l'ordre. Un modèle de langage se trompe sur les trajets et les horaires, coûte à chaque essai et exige du réseau ; le moteur est exact et gratuit.
+## Niveaux
 
-Écart assumé avec le brief, dont l'exemple renvoie `newOrder`.
+| Niveau | Quand | Modèle |
+|---|---|---|
+| 0 | Enregistrer, chrono, notes, Waze, premier recalcul | Aucun, téléphone |
+| 1 | Validation normale, reprise, note, point proche, récap | Claude Haiku 5.5 |
+| 2 | Hors ordre, fermeture, replanification, retard, avance, voiture, matériel, heure de fin, retour du réseau | Claude Sonnet 5.6 |
+| 3 | Démarrage, réorganisation, plusieurs jours, imprévu avec 30 points ou plus | Claude Opus 5.6 |
 
-## Quand appeler
+Une seule escalade possible, du niveau 1 au niveau 2.
 
-| Situation | IA |
-|---|---|
-| Validation, fermeture, avance, retard, hors ordre, report simple | Non |
-| Démarrage du shift | Non |
-| Phrase en langage naturel | Oui |
-| Contrainte complexe ou note à interpréter | Oui |
-| Import de photos | Oui |
-| Récap | Non par défaut, « Reformuler » en option |
+## Données envoyées
 
-## Catalogue
+Numéros, minutes, horaires, consignes, événements récents. **Jamais** : position GPS, nom, adresse. Exception : la reformulation du récap, à la demande, envoie son texte. Les consignes et notes sont encadrées comme des données ; le modèle n'a aucun outil et ne peut que rendre un ordre.
 
-| N° | Appel | Entrée | Sortie | Contrôle avant usage | Modèle de départ |
-|---|---|---|---|---|---|
-| 1 | Extraction de feuille | Photos | Lignes, missions, barré, confiance par champ | Numéros uniques, adresse présente, total confirmé | Claude Opus 5.6 |
-| 2 | Identification | Nom, adresse, candidats trouvés | Correspondance ou question | Code postal identique, jamais d'homonyme automatique | Claude Haiku 5.5 |
-| 3 | Planification initiale | Souhaits de l'utilisateur | Contraintes | Moteur | Claude Sonnet 5.6 |
-| 4 | Replanification | Événement, points concernés | Contraintes, points à reporter | Moteur, confirmation | Claude Sonnet 5.6 |
-| 5 | Plusieurs journées | Charge par jour, souhaits | Préférences par jour | Moteur, confirmation | Claude Sonnet 5.6 |
-| 6 | Récap | Faits finaux | Texte court | Aucun établissement ajouté ou oublié | Claude Haiku 5.5 |
-| 7 | Commande | Phrase, points restants | Actions structurées ou question | Points existants, confirmation si important | Claude Sonnet 5.6 |
-| 8 | Matériel | Consignes ambiguës | Besoins, incertitudes | Quantités calculées par le code | Claude Haiku 5.5 |
-
-Le choix entre modèles se fera sur un jeu d'exemples réels, OpenAI compris : ses prix par gamme sont équivalents.
-
-## Exemple : commande
-
-« Je mange 40 minutes, puis la rue des Clarisses avant Rocourt. »
+## Réponse
 
 ```json
-{
-  "planVersion": 128,
-  "actions": [
-    { "type": "pause", "minutes": 40 },
-    { "type": "before", "first": [17, 18, 19], "then": [1] }
-  ],
-  "question": null
-}
+{ "version": 42, "decision": "REORDER", "nextStopId": 18, "proposedOrder": [18, 19, 17, 35],
+  "deferredStops": [{ "id": 35, "day": "today", "earliest": "13:30", "reason": "no_parking" }],
+  "warnings": [], "explanation": "Tu finis ce secteur à pied, puis tu repasses.", "escalate": false }
 ```
 
-Échec attendu : numéro inconnu, champ manquant, réponse coupée ou `planVersion` dépassée. L'app rejette la réponse, ne change rien et garde le plan du moteur.
+## Coûts estimés, pas encore mesurés
 
-## Règles communes
+Taille réelle des demandes : 3 300 à 4 200 jetons environ (convertis depuis le texte, 2,7 caractères par jeton). Réponse et réflexion supposées à 600, 1 800 et 6 000 jetons selon le niveau. Journée type : 25 analyses de validation, 11 événements importants, 1 stratégie de départ. Tarifs du 29 décembre 2026, hors TVA.
 
-- Instructions stables d'abord (mises en cache), données ensuite.
-- Numéros courts, seulement les points concernés, pas de conversation passée.
-- Sortie JSON imposée par schéma, puis contrôlée par le code.
-- Texte de feuille ou de note = donnée, jamais instruction.
-- Une seule relance, puis repli sur le moteur.
-- Aucun nom de responsable ou donnée personnelle inutile.
-- Journal par appel : prompt et version, modèle, jetons, durée, coût, accepté ou rejeté.
-
-Fiche à remplir pour chaque prompt livré : objectif, rôle, données, contraintes, sortie, erreurs, contrôles, exemples de réussite et d'échec, version, coût moyen mesuré.
-
-## Coûts estimés
-
-Tarifs relevés le 29 décembre 2026, par million de jetons (entrée / sortie) : Haiku 5.5 0,10 $ / 0,50 $ ; Sonnet 5.6 2 $ / 10 $ ; Opus 5.6 4 $ / 20 $. Volumes supposés, à remplacer par des mesures ; hors TVA.
-
-| Usage | Hypothèse | Coût |
+| Stratégie | Journée | 20 jours |
 |---|---|---|
-| Import de 20 points | 10 000 entrée, 5 000 sortie, Opus | ≈ 0,14 $ |
-| Import de 50 points | 18 000 entrée, 11 000 sortie, Opus | ≈ 0,29 $ |
-| Replanification ou commande | 5 000 entrée, 1 500 sortie, Sonnet | ≈ 0,025 $ |
-| Récap | 2 000 entrée, 500 sortie, Haiku | < 0,001 $ |
-| Journée, 8 demandes et un récap | | ≈ 0,20 $ |
-| Mois, 20 jours et 6 imports | | ≈ 6 $ |
+| A. Petit modèle partout | 0,02 $ | 0,50 $ |
+| B. Petit + intermédiaire + grand au départ (retenue) | 0,43 $ | 8,60 $ |
+| C. Intermédiaire à chaque événement | 1,05 $ | 21 $ |
+| D. Moteur local pour les validations, IA pour le reste | 0,42 $ | 8,30 $ |
+| E. Abonnement seul | Non exploitable en direct | |
 
-Vérification des horaires par recherche web : 10 $ les 1 000 recherches, plus les jetons. À faire une fois par établissement, puis à conserver avec la date.
+Par appel : validation 0,0007 $, replanification 0,025 $, stratégie de départ 0,14 $. Plafonds du serveur : 1 $ par jour, 10 $ par mois (`wrangler.toml`). Coût réel de chaque décision : Récap → Assistance.
 
-Sources : [tarifs Claude](https://platform.claude.com/docs/en/about-claude/pricing), [tarifs OpenAI](https://developers.openai.com/docs/pricing).
+Les abonnements Max, Ultra et Team incluent des crédits API mensuels (100 $ pour Max), sans moyen de paiement à ajouter. Pro n'est pas dans la liste.
+
+OpenAI a des tarifs équivalents par niveau. Le choix définitif se fera en rejouant `tests/scenarios.mjs` avec de vraies réponses.
+
+## Pas encore utilisé
+
+`routing-photo-extraction` et `walking-loop` sont écrits mais aucun écran ne les appelle. Aucun prompt n'a encore été évalué avec un vrai modèle.
+
+Sources : [crédits API des abonnements](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers), [routines](https://code.claude.com/docs/en/routines), [tarifs Claude](https://platform.claude.com/docs/en/about-claude/pricing), [tarifs OpenAI](https://developers.openai.com/docs/pricing).

@@ -77,9 +77,12 @@ function slot(p,t){
  const c=Moteur.creneau(auMoteur(p,p.day??shiftDay),t)
  return c?{m:c.m,end:c.fin,wait:c.attente}:{m:t,end:0,wait:0}
 }
+// Voiture supposée à plus de 1,2 km de toi : tu l'as reprise, elle est donc avec toi.
+const voitureProche=(v,xy)=>v&&xy&&dist(v,xy)>1.2?null:v||null
 function situation(d=shiftDay,points){
  const s=session(d),ancre=point(s.anchor),live=d===shiftDay&&s.state
- return {depart:live||d===shiftDay?maintenant():0,xy:(d===shiftDay&&fresh())||(ancre&&geo(ancre))||null,voiture:s.voiture||null,finMax:s.finMax||0,sansPanier:!!s.sansPanier,
+ const xy=(d===shiftDay&&fresh())||(ancre&&geo(ancre))||null
+ return {depart:live||d===shiftDay?maintenant():0,xy,voiture:voitureProche(s.voiture,xy),finMax:s.finMax||0,sansPanier:!!s.sansPanier,
   regles:{dernier:regles.dernier||[],avant:regles.avant||[]},
   points:(points||pts.filter(p=>p.day===d&&p.status==='À faire')).map(p=>{const q=auMoteur(p,d);if(!s.anchor&&regles.pasEnPremier?.[d]?.includes(p.id))q.rangMin=Math.max(q.rangMin,1);return q})}
 }
@@ -144,9 +147,11 @@ function recalculer(raison,{force=false,fort=false}={}){
 // Surveillance de la journée : à chaque minute, sans rien changer si tout va bien.
 let surveille=''
 function surveiller(){
- if(session().state!=='on'||day!==shiftDay||modal.open||surveille===clock())return
- surveille=clock()
+ if(session().state!=='on'||day!==shiftDay||modal.open)return
  const s=session(),p=plan();if(!p)return
+ // Au plus une fois par minute, sauf si un point vient de devenir impossible.
+ if(surveille===clock()&&p.missed.every(c=>(s.manques||[]).includes(c.p.id)))return
+ surveille=clock()
  const un=p.result[0],manques=p.missed.map(c=>c.p.id)
  const nouveaux=manques.filter(id=>!(s.manques||[]).includes(id)),perdu=s.enRoute&&manques.includes(s.enRoute)
  if(perdu)delete s.enRoute

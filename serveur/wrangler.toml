@@ -1,0 +1,20 @@
+# Serveur privé de Virage (Cloudflare Workers, offre gratuite).
+# Secrets à saisir dans le tableau de bord, jamais ici : ANTHROPIC_API_KEY et CODE_ACCES.
+name = "virage"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+keep_vars = true
+
+[vars]
+ORIGINE = "https://luckyornot67.github.io"
+PLAFOND_JOUR_USD = "1"
+PLAFOND_MOIS_USD = "10"
+
+[[durable_objects.bindings]]
+name = "MEMOIRE"
+class_name = "Memoire"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Memoire"]

@@ -19,6 +19,8 @@ Dépôt de travail : `LuckyOrNot67/virage-web`. Le dépôt `virage` est une arch
 - Ne jamais inventer un horaire, une adresse, une distance ou une place gratuite.
 - Aucune clé secrète dans ce dépôt, qui est public. Les clés vivent côté serveur.
 - Ne pas ajouter ici de données personnelles : noms de responsables, employeur, position, heures réelles de travail.
+- L'IA propose, `Moteur.verifier()` contrôle. Elle ne valide, n'exclut et ne change de jour aucun point sans l'utilisateur, et n'a aucun accès au dépôt.
+- Les établissements et informations de tournée peuvent être publics (accord du propriétaire). Validations, horaires de travail et positions, jamais.
 - Valider un point doit rester instantané et fonctionner sans réseau.
 - Ne supprimer aucune fonctionnalité sans l'accord explicite du propriétaire.
 
@@ -31,9 +33,9 @@ Dépôt de travail : `LuckyOrNot67/virage-web`. Le dépôt `virage` est une arch
 
 ## Avant de fusionner
 
-1. `node tests/terrain.mjs` ne signale aucun résultat inattendu. Si un bug « CONNU » est corrigé, retirer son identifiant dans le test.
+1. `node tests/terrain.mjs` ne signale aucun résultat inattendu.
 2. Vérifier l'écran en 375×667 et 390×844.
-3. Pour tout fichier JS ou CSS modifié, changer le `?v=` correspondant dans `index.html`, sinon le téléphone peut garder l'ancienne version.
+3. Après toute modification JS, CSS, HTML ou icône : `node tests/version.mjs --ecrire`, sinon le téléphone garde l'ancienne version. Lancer aussi `scenarios.mjs` si le moteur change, `journee.mjs` si les données changent, et les tests de `serveur/` si le serveur change.
 4. Garder des chemins relatifs (`./`) : le site vit sous `/virage-web/`.
 5. Mettre à jour `CHANGELOG.md`, `docs/handover.md` et, si besoin, `ROADMAP.md` et les règles métier.
 
@@ -41,7 +43,7 @@ Dans les fichiers Markdown, ne pas écrire d'accolades doublées ni d'accolade s
 
 ## Revenir en arrière
 
-Annuler le commit fautif avec `git revert`, puis fusionner dans `main`. Ne jamais réécrire l'historique de `main`. Un retour arrière du code ne restaure pas les données du téléphone : d'où l'obligation de compatibilité ci-dessus.
+Annuler le commit fautif avec `git revert`, puis lancer `node tests/version.mjs --ecrire` et fusionner dans `main`. **Ne jamais supprimer `sw.js`** : les téléphones resteraient bloqués sur la version en cache. S'il faut revenir à une version sans lui, le garder avec une nouvelle version. Ne jamais réécrire l'historique de `main`. Un retour arrière du code ne restaure pas les données du téléphone : d'où l'obligation de compatibilité ci-dessus.
 
 ## Parler au propriétaire
 

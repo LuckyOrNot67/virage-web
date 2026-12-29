@@ -6,7 +6,7 @@ Application en ligne : https://luckyornot67.github.io/virage-web/
 
 ## Installer sur iPhone
 
-Ouvrir le lien dans Safari, puis Partager → Sur l'écran d'accueil. Toujours utiliser ensuite l'icône : Safari et l'app installée ont des stockages séparés. **Supprimer l'icône ou les données du site efface la progression**, qui n'existe aujourd'hui que sur le téléphone.
+Ouvrir le lien dans Safari, puis Partager → Sur l'écran d'accueil. Toujours utiliser ensuite l'icône : Safari et l'app installée ont des stockages séparés. **Supprimer l'icône ou les données du site efface la progression**. Exporter avant : Récap → Sauvegardes.
 
 ## Lancer en développement
 
@@ -28,6 +28,8 @@ npm install --no-save playwright && npx playwright install chromium
 node tests/terrain.mjs
 ```
 
+Autres contrôles : [docs/testing.md](docs/testing.md).
+
 ## Mettre en production
 
 GitHub Pages publie la racine de `main`. Fusionner dans `main` = mettre en ligne en quelques minutes. Marche à suivre et retour arrière : [AGENTS.md](AGENTS.md).
@@ -41,6 +43,7 @@ GitHub Pages publie la racine de `main`. Fusionner dans `main` = mettre en ligne
 | [ROADMAP.md](ROADMAP.md) | Fait, partiel, à faire, bugs connus |
 | [CHANGELOG.md](CHANGELOG.md) | Historique des versions |
 | [docs/business-rules.md](docs/business-rules.md) | Règles métier |
-| [docs/architecture.md](docs/architecture.md) | Architecture actuelle et cible |
-| [docs/ai-prompts.md](docs/ai-prompts.md) | Appels IA prévus, coûts |
+| [docs/architecture.md](docs/architecture.md) | Architecture et décisions |
+| [docs/ai-prompts.md](docs/ai-prompts.md) | Appels IA, modèles, coûts |
+| [serveur/README.md](serveur/README.md) | Installer le serveur privé |
 | [docs/testing.md](docs/testing.md) | Scénarios de test |

@@ -150,7 +150,7 @@ await Promise.all([
   }),
   check('Annuler une validation remet exactement la situation d’avant', async () => {
     const p = await open(T10); await start(p); const a = await p.evaluate(() => [pending()[0].id, session().ordre.join()])
-    await validate(p, a[0]); await p.click('#toast button')
+    await validate(p, a[0]); await p.evaluate(() => document.querySelector('#toast button').click())
     return p.evaluate(a => point(a[0]).status === 'À faire' && session().ordre.join() === a[1] && session().anchor === undefined, a)
   }),
   check('Fait en partie : signalé dans le récap', async () => {
@@ -187,6 +187,10 @@ await Promise.all([
     await p.evaluate(() => localStorage.setItem('virage-liege-20261228', '{"points":[')); await p.reload()
     return (await get(p, 14)).status === 'Validé' && await p.evaluate(() => localStorage.getItem('virage-illisible') !== null)
   }),
+  check('Validé depuis la liste alors que le GPS est à 3 km : aucun point perdu à tort', async () => {
+    const p = await open(T10); await start(p); await validate(p, 8); await p.clock.runFor(8000)
+    return p.evaluate(() => !!fresh() && plan().missed.length === 0)
+  }),
   // ---- IA simulée : on teste la mécanique, pas la qualité d'un modèle ----
   check('IA : ordre proposé, contrôlé, puis réellement appliqué dans la liste', async () => {
     let vu; const p = await open(T10, { ia: q => { if (q.prompt !== 'automatic-reschedule') return null; vu = q.contexte; const o = q.contexte.currentOrder.filter(x => x !== q.contexte.targetStop); return { version: q.contexte.version, decision: 'REORDER', nextStopId: o[1], proposedOrder: [o[1], o[0], ...o.slice(2, 6)], deferredStops: [], warnings: [], explanation: 'Test IA', escalate: false } } })
@@ -208,7 +212,7 @@ await Promise.all([
   check('IA : trois validations rapprochées, une seule analyse', async () => {
     let n = 0; const p = await open(T10, { ia: q => { if (q.prompt === 'validation-review') n++; return null } })
     await start(p); await p.clock.runFor(2000); for (let i = 0; i < 3; i++) { await validate(p, await p.evaluate(() => pending()[0].id)); await p.clock.runFor(4000) }
-    const avant = n; await p.clock.runFor(70000); await p.waitForTimeout(300); return avant === 0 && n === 1
+    const avant = n; await p.clock.runFor(30000); await p.waitForFunction(() => db.ia?.some(x => x.type === 'VALIDATION')); return avant === 0 && n === 1
   }),
   check('IA : hors connexion rien ne bloque, un seul résumé au retour du réseau', async () => {
     const vus = []; const p = await open(T10, { ia: q => { vus.push(q.prompt); return null } })
