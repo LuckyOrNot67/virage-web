@@ -29,4 +29,4 @@ Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque 
 
 ## Prochaine étape
 
-Avec son accord : déployer la position toutes les 5 secondes, la règle des pauses et les nouveaux écrans (`npx wrangler deploy`), puis décider avec le propriétaire quand appeler l'IA. La version de test démarre avec la tournée d'origine et le bilan du lundi : la progression du téléphone reste dans la version principale, qui n'a pas d'export.
+Position toutes les 5 secondes, règle des pauses, nouveaux écrans clair et sombre et ordre sans boucles mis en ligne sur Virage Test le 29 décembre 2026 (version 48bc255e du dépôt), avec son accord. Après un déploiement, Cloudflare sert un mélange d'ancien et de nouveau pendant une à deux minutes : attendre avant de le lui annoncer. Recueillir ses retours, puis décider avec le propriétaire quand appeler l'IA. La version de test démarre avec la tournée d'origine et le bilan du lundi : la progression du téléphone reste dans la version principale, qui n'a pas d'export.

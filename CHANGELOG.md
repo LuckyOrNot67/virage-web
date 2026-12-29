@@ -2,7 +2,7 @@
 
 Format : date, ce qui change pour l'utilisateur, notes techniques, migration éventuelle.
 
-## 29 décembre 2026 — clair, sombre et moins de détours (branche, non publié)
+## 29 décembre 2026 — clair, sombre et moins de détours (en ligne sur Virage Test)
 
 - Version claire et version sombre, carte comprise. Suit l'iPhone, ou choix fixe dans Récap › Apparence.
 - Carte : relief des bâtiments, voies ferrées, noms de rues. Elle se déplace avec élan, se pince et s'agrandit en touchant deux fois, sur tous les écrans.
@@ -13,7 +13,7 @@ Format : date, ce qui change pour l'utilisateur, notes techniques, migration év
 - Ordre : repasser au même endroit sans raison d'horaire est évité. La consigne « Priorité midi » est prise en compte.
 - Technique : `carte.js` passe à 230 ko, réglage gardé dans la clé locale `virage-theme`. Pas de migration.
 
-## 29 décembre 2026 — nouveaux écrans (branche, non publié)
+## 29 décembre 2026 — nouveaux écrans (en ligne sur Virage Test)
 
 - Accueil : vraie carte de Liège avec le trajet, l'arrêt en cours et les trois suivants à valider directement. Plus de chrono, d'heure de fin ni de retard.
 - Liste : une heure, un nom, un rond à cocher. Les arrêts terminés sont repliés en bas.
