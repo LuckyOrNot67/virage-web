@@ -1,0 +1,588 @@
+{
+ "1": {
+  "addr": "Chaussée de Tongres 200, 4000 Liège",
+  "xy": [
+   50.670334,
+   5.554747
+  ],
+  "trouve": "Chaussée de Tongres 200",
+  "exact": true,
+  "ecartKm": 1.28
+ },
+ "2": {
+  "addr": "Rue Provinciale 51, 4042 Herstal",
+  "xy": [
+   50.693292,
+   5.562699
+  ],
+  "trouve": "Rue Provinciale 51",
+  "exact": true,
+  "ecartKm": 4.79
+ },
+ "5": {
+  "addr": "Allée des Sports 4, 4031 Angleur",
+  "xy": [
+   50.5778,
+   5.5689
+  ],
+  "trouve": "entre les n° 2 et 6 du registre",
+  "approx": true
+ },
+ "6": {
+  "addr": "Allée des Sports 6, 4031 Angleur",
+  "xy": [
+   50.57791,
+   5.56735
+  ],
+  "trouve": "Allée des Sports 6"
+ },
+ "8": {
+  "addr": "Rue de Fragnée 133, 4000 Liège",
+  "xy": [
+   50.622388,
+   5.573347
+  ],
+  "trouve": "Rue de Fragnée 133",
+  "exact": true,
+  "ecartKm": 0.28
+ },
+ "9": {
+  "addr": "Rue de Fragnée 138, 4000 Liège",
+  "xy": [
+   50.623178,
+   5.572894
+  ],
+  "trouve": "Rue de Fragnée 138",
+  "exact": true,
+  "ecartKm": 0.36
+ },
+ "10": {
+  "addr": "Place des Franchises 26, 4000 Liège",
+  "xy": [
+   50.623258,
+   5.571016
+  ],
+  "trouve": "Place des Franchises 26",
+  "exact": true,
+  "ecartKm": 0.38
+ },
+ "11": {
+  "addr": "Rue des Guillemins 116/2, 4000 Liège",
+  "xy": [
+   50.626436,
+   5.565915
+  ],
+  "trouve": "Rue des Guillemins 116",
+  "exact": true,
+  "ecartKm": 0.05
+ },
+ "12": {
+  "addr": "Rue des Guillemins 109, 4000 Liège",
+  "xy": [
+   50.626979,
+   5.566781
+  ],
+  "trouve": "Rue des Guillemins 109",
+  "exact": true,
+  "ecartKm": 0.12
+ },
+ "13": {
+  "addr": "Rue Louvrex 135, 4000 Liège",
+  "xy": [
+   50.632125,
+   5.565028
+  ],
+  "trouve": "Rue Louvrex 135",
+  "exact": true,
+  "ecartKm": 0.41
+ },
+ "14": {
+  "addr": "Rue Hemricourt 11, 4000 Liège",
+  "xy": [
+   50.631303,
+   5.564417
+  ],
+  "trouve": "Rue Hemricourt 11",
+  "exact": true,
+  "ecartKm": 0.44
+ },
+ "15": {
+  "addr": "Rue des Vingt-Deux 33, 4000 Liège",
+  "xy": [
+   50.627743,
+   5.569651
+  ],
+  "trouve": "Rue des Vingt-Deux 33",
+  "exact": true,
+  "ecartKm": 0.33
+ },
+ "16": {
+  "addr": "Parc de la Boverie 1, 4020 Liège",
+  "xy": [
+   50.628116,
+   5.575583
+  ],
+  "trouve": "Parc de la Boverie 1",
+  "exact": true,
+  "ecartKm": 0.03
+ },
+ "17": {
+  "addr": "Rue des Clarisses 52 bis, 4000 Liège",
+  "xy": [
+   50.638655,
+   5.570817
+  ],
+  "trouve": "Rue des Clarisses 52B",
+  "exact": true,
+  "ecartKm": 0.19
+ },
+ "18": {
+  "addr": "Rue des Clarisses 50, 4000 Liège",
+  "xy": [
+   50.638668,
+   5.570907
+  ],
+  "trouve": "Rue des Clarisses 50",
+  "exact": true,
+  "ecartKm": 0.2
+ },
+ "19": {
+  "addr": "Rue des Clarisses 48, 4000 Liège",
+  "xy": [
+   50.63871,
+   5.570989
+  ],
+  "trouve": "Rue des Clarisses 48",
+  "exact": true,
+  "ecartKm": 0.2
+ },
+ "20": {
+  "addr": "Rue des Clarisses 12, 4000 Liège",
+  "xy": [
+   50.639387,
+   5.572773
+  ],
+  "trouve": "Rue des Clarisses 12",
+  "exact": true,
+  "ecartKm": 0.2
+ },
+ "21": {
+  "addr": "Rue Saint-Paul 35A, 4000 Liège",
+  "xy": [
+   50.639795,
+   5.573312
+  ],
+  "trouve": "Rue Saint-Paul 35A",
+  "exact": true,
+  "ecartKm": 0.13
+ },
+ "22": {
+  "addr": "Rue Saint-Paul 39, 4000 Liège",
+  "xy": [
+   50.63969,
+   5.57335
+  ],
+  "trouve": "Rue Saint-Paul 39"
+ },
+ "23": {
+  "addr": "Rue des Sœurs-de-Hasque 12, 4000 Liège",
+  "xy": [
+   50.64036,
+   5.57295
+  ],
+  "trouve": "Rue Soeurs-de-Hasque, à côté du 14",
+  "approx": true
+ },
+ "24": {
+  "addr": "Rue Charles Magnette 23, 4000 Liège",
+  "xy": [
+   50.640526,
+   5.57264
+  ],
+  "trouve": "Rue Charles Magnette 23",
+  "exact": true,
+  "ecartKm": 0.11
+ },
+ "25": {
+  "addr": "Rue des Carmes 4B, 4000 Liège",
+  "xy": [
+   50.640263,
+   5.574943
+  ],
+  "trouve": "Rue des Carmes 4B",
+  "exact": true,
+  "ecartKm": 0.39
+ },
+ "26": {
+  "addr": "Rue du Méry 22, 4000 Liège",
+  "xy": [
+   50.639364,
+   5.574146
+  ],
+  "trouve": "Rue du Méry 22",
+  "exact": true,
+  "ecartKm": 0.27
+ },
+ "27": {
+  "addr": "Rue des Croisiers 40, 4000 Liège",
+  "xy": [
+   50.638918,
+   5.574308
+  ],
+  "trouve": "Rue des Croisiers 40",
+  "exact": true,
+  "ecartKm": 0.1
+ },
+ "28": {
+  "addr": "Féronstrée 99, 4000 Liège",
+  "xy": [
+   50.646924,
+   5.580522
+  ],
+  "trouve": "Féronstrée 99",
+  "exact": true,
+  "ecartKm": 0.04
+ },
+ "29": {
+  "addr": "Féronstrée 133, 4000 Liège",
+  "xy": [
+   50.647162,
+   5.581842
+  ],
+  "trouve": "Féronstrée 133",
+  "exact": true,
+  "ecartKm": 0.07
+ },
+ "30": {
+  "addr": "Rue Gaston Grégoire 2, 4020 Liège",
+  "xy": [
+   50.642936,
+   5.583797
+  ],
+  "trouve": "Rue Gaston Grégoire 2",
+  "exact": true,
+  "ecartKm": 0.44
+ },
+ "31": {
+  "addr": "Boulevard de la Constitution 48, 4020 Liège",
+  "xy": [
+   50.643428,
+   5.58611
+  ],
+  "trouve": "Boulevard de la Constitution 48",
+  "exact": true,
+  "ecartKm": 0.35
+ },
+ "32": {
+  "addr": "Place du Marché 31, 4000 Liège",
+  "xy": [
+   50.645888,
+   5.575996
+  ],
+  "trouve": "Place du Marché 31",
+  "exact": true,
+  "ecartKm": 0.1
+ },
+ "33": {
+  "addr": "Place du Marché 33, 4000 Liège",
+  "xy": [
+   50.645914,
+   5.576072
+  ],
+  "trouve": "Place du Marché 33",
+  "exact": true,
+  "ecartKm": 0.1
+ },
+ "34": {
+  "addr": "Place du Marché 43, 4000 Liège",
+  "xy": [
+   50.645983,
+   5.576421
+  ],
+  "trouve": "Place du Marché 43",
+  "exact": true,
+  "ecartKm": 0.11
+ },
+ "35": {
+  "addr": "Rue Haute Sauvenière 39, 4000 Liège",
+  "xy": [
+   50.645348,
+   5.569446
+  ],
+  "trouve": "Rue Haute-Sauvenière 39",
+  "exact": true,
+  "ecartKm": 0.41
+ },
+ "36": {
+  "addr": "Rue Georges Clemenceau 15, 4000 Liège",
+  "xy": [
+   50.643,
+   5.569
+  ],
+  "trouve": "repère de quartier",
+  "approx": true
+ },
+ "37": {
+  "addr": "Rue Louvrex 8, 4000 Liège",
+  "xy": [
+   50.637445,
+   5.56278
+  ],
+  "trouve": "Rue Louvrex 8",
+  "exact": true,
+  "ecartKm": 0.22
+ },
+ "38": {
+  "addr": "Rue Louvrex 14, 4000 Liège",
+  "xy": [
+   50.637139,
+   5.562789
+  ],
+  "trouve": "Rue Louvrex 14",
+  "exact": true,
+  "ecartKm": 0.2
+ },
+ "39": {
+  "addr": "Rue Louvrex 1, 4000 Liège",
+  "xy": [
+   50.637855,
+   5.562946
+  ],
+  "trouve": "Rue Louvrex 1",
+  "exact": true,
+  "ecartKm": 0.3
+ },
+ "40": {
+  "addr": "Rue Saint-Gilles 149, 4000 Liège",
+  "xy": [
+   50.638126,
+   5.56368
+  ],
+  "trouve": "Rue Saint-Gilles 149",
+  "exact": true,
+  "ecartKm": 0.47
+ },
+ "42": {
+  "addr": "Rue des Célestines 23, 4000 Liège",
+  "xy": [
+   50.641408,
+   5.568861
+  ],
+  "trouve": "Rue des Célestines 23",
+  "exact": true,
+  "ecartKm": 0.05
+ },
+ "43": {
+  "addr": "Rue des Célestines 21-23, 4000 Liège",
+  "xy": [
+   50.641445,
+   5.568808
+  ],
+  "trouve": "Rue des Célestines 21",
+  "exact": true,
+  "ecartKm": 0.05
+ },
+ "44": {
+  "addr": "Bergerue 12, 4000 Liège",
+  "xy": [
+   50.642376,
+   5.569738
+  ],
+  "trouve": "Bergerue 12",
+  "exact": true,
+  "ecartKm": 0.17
+ },
+ "45": {
+  "addr": "Rue Lulay-des-Fèbvres 4, 4000 Liège",
+  "xy": [
+   50.642429,
+   5.571872
+  ],
+  "trouve": "Rue Lulay-des-Fèbvres 4",
+  "exact": true,
+  "ecartKm": 0.17
+ },
+ "46": {
+  "addr": "Rue du Mouton-Blanc 9, 4000 Liège",
+  "xy": [
+   50.641484,
+   5.570303
+  ],
+  "trouve": "Rue du Mouton Blanc 9",
+  "exact": true,
+  "ecartKm": 0.06
+ },
+ "47": {
+  "addr": "Rue Pont d’Avroy 19, 4000 Liège",
+  "xy": [
+   50.640545,
+   5.570217
+  ],
+  "trouve": "Rue Pont d'Avroy 19",
+  "exact": true,
+  "ecartKm": 0.11
+ },
+ "48": {
+  "addr": "Rue Pont d’Avroy 21, 4000 Liège",
+  "xy": [
+   50.640528,
+   5.569999
+  ],
+  "trouve": "Rue Pont d'Avroy 21",
+  "exact": true,
+  "ecartKm": 0.09
+ },
+ "49": {
+  "addr": "Rue Sébastien Laruelle 3, 4000 Liège",
+  "xy": [
+   50.642605,
+   5.568589
+  ],
+  "trouve": "Rue Sébastien Laruelle 3",
+  "exact": true,
+  "ecartKm": 0.13
+ },
+ "50": {
+  "addr": "Rue Sébastien Laruelle 4, 4000 Liège",
+  "xy": [
+   50.642692,
+   5.568834
+  ],
+  "trouve": "Rue Sébastien Laruelle 4",
+  "exact": true,
+  "ecartKm": 0.15
+ },
+ "51": {
+  "addr": "Place du Vingt-Août 28, 4000 Liège",
+  "xy": [
+   50.640358,
+   5.575216
+  ],
+  "trouve": "Place du Vingt-Août 28",
+  "exact": true,
+  "ecartKm": 0.13
+ },
+ "52": {
+  "addr": "Rue Grande Bêche 35, 4020 Liège",
+  "xy": [
+   50.640383,
+   5.580974
+  ],
+  "trouve": "Rue Grande Bêche 35",
+  "exact": true,
+  "ecartKm": 0.38
+ },
+ "53": {
+  "addr": "Rue Champ de Tignée 14, 4671 Housse",
+  "xy": [
+   50.66187,
+   5.69306
+  ],
+  "trouve": "Champs de Tignée 14"
+ },
+ "54": {
+  "addr": "Rue Saint-Paul 13, 4000 Liège",
+  "xy": [
+   50.640141,
+   5.57283
+  ],
+  "trouve": "Rue Saint-Paul 13",
+  "exact": true,
+  "ecartKm": 0.18
+ },
+ "55": {
+  "addr": "Rue de la Madeleine 22, 4000 Liège",
+  "xy": [
+   50.643981,
+   5.575719
+  ],
+  "trouve": "Rue de la Madeleine 22",
+  "exact": true,
+  "ecartKm": 0.23
+ },
+ "PB": {
+  "addr": "P:B",
+  "xy": [
+   50.6457,
+   5.5796
+  ],
+  "trouve": "Quai de la Batte, secteur",
+  "approx": true
+ },
+ "PS": {
+  "addr": "P:S",
+  "xy": [
+   50.64094,
+   5.56799
+  ],
+  "trouve": "Boulevard de la Sauvenière, secteur",
+  "approx": true
+ },
+ "PC": {
+  "addr": "P:C",
+  "xy": [
+   50.63992,
+   5.57439
+  ],
+  "trouve": "Rue des Carmes, secteur",
+  "approx": true
+ },
+ "PP": {
+  "addr": "P:P",
+  "xy": [
+   50.63969,
+   5.57079
+  ],
+  "trouve": "Place Saint-Paul, secteur",
+  "approx": true
+ },
+ "PU": {
+  "addr": "P:U",
+  "xy": [
+   50.57739,
+   5.56961
+  ],
+  "trouve": "Parking P63",
+  "approx": true
+ },
+ "PF": {
+  "addr": "P:F",
+  "xy": [
+   50.622388,
+   5.573347
+  ],
+  "trouve": "Rue de Fragnée 133",
+  "exact": true,
+  "ecartKm": null
+ },
+ "PG": {
+  "addr": "P:G",
+  "xy": [
+   50.626979,
+   5.566781
+  ],
+  "trouve": "Rue des Guillemins 109",
+  "exact": true,
+  "ecartKm": null
+ },
+ "PH": {
+  "addr": "P:H",
+  "xy": [
+   50.637139,
+   5.562789
+  ],
+  "trouve": "Rue Louvrex 14",
+  "exact": true,
+  "ecartKm": null
+ },
+ "PL": {
+  "addr": "P:L",
+  "xy": [
+   50.638668,
+   5.570907
+  ],
+  "trouve": "Rue des Clarisses 50",
+  "exact": true,
+  "ecartKm": null
+ }
+}

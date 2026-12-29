@@ -2,6 +2,18 @@
 
 Format : date, ce qui change pour l'utilisateur, notes techniques, migration éventuelle.
 
+## 29 décembre 2026 — vrais trajets et version de test (branche, non publié)
+
+- Durées par les vraies rues à pied et en voiture, retour à la voiture, stationnement et paniers compris, même sans réseau.
+- Une place de voiture confirmée n'est plus jamais effacée. En cas de doute, une question à deux boutons.
+- Je reprends la voiture, passer chercher des paniers, nombre de paniers portés à la fois.
+- Toute modification réoptimise chaque journée concernée ; ordre et heures prévues visibles pour les jours suivants.
+- Accueil lisible et boutons à taille normale sur tous les iPhone, même les plus petits.
+- N° 11 : « F2F noir » et Full Facing gardés, rattrapage à confirmer.
+- Version de test séparée et page comparant les décisions avec et sans IA, avec leur coût réel. Demandes à l'IA plus courtes.
+- Repères corrigés : le n° 2 était placé à 4,8 km de son adresse, le n° 1 à 1,3 km.
+- Données : même clé, champs ajoutés, lisibles par la version précédente.
+
 ## 29 décembre 2026 — nouveau routing (branche, non publié)
 
 - Chaque validation hors ordre, fermeture ou replanification réorganise toute la suite. L'ordre est conservé après fermeture de l'app.

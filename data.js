@@ -236,6 +236,7 @@ const liege={
    "addr": "Rue des Guillemins 116/2, 4000 Liège",
    "hours": "9h–23h · enseigne à confirmer",
    "note": "F2F noir",
+   "f2fDoute": true,
    "park": "G",
    "day": 1,
    "status": "À faire",

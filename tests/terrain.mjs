@@ -22,7 +22,7 @@ const browser = await chromium.launch()
 
 async function open(time, { gps = true, saved, ia, xy = [50.6451, 5.5734] } = {}) {
   const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-BE', timezoneId: 'Europe/Brussels' })
-  await c.route(/geoservices/, r => r.abort())
+  await c.route(/geoservices|openstreetmap/, r => r.abort())
   await c.addInitScript(({ gps, xy }) => {
     const pos = () => ({ coords: { latitude: xy[0], longitude: xy[1], accuracy: 10 }, timestamp: Date.now() })
     const watchPosition = (ok, ko) => { if (!gps) { setTimeout(() => ko({ code: 1 }), 50); return 0 } setTimeout(() => ok(pos()), 50); return setInterval(() => ok(pos()), 5000) }
@@ -190,6 +190,92 @@ await Promise.all([
   check('Validé depuis la liste alors que le GPS est à 3 km : aucun point perdu à tort', async () => {
     const p = await open(T10); await start(p); await validate(p, 8); await p.clock.runFor(8000)
     return p.evaluate(() => !!fresh() && plan().missed.length === 0)
+  }),
+  // ---- Voiture, trajets, matériel ----
+  check('Voiture confirmée : jamais effacée par la distance', async () => {
+    const p = await open(T10, { xy: [50.6457, 5.5796] }); await start(p)
+    return p.evaluate(() => { gareIci(); const v = session().voiture.join(); fix = { xy: [50.6241, 5.5667], at: Date.now(), acc: 9 }; routeCache = null; const loin = plan().S.voiture?.join() === v
+      fix = null; for (const id of [28, 13, 8]) { point(id).status = 'À faire'; conclure(id, 'Validé') }
+      return loin && session().voitureSure && session().voiture.join() === v && plan().S.voiture?.join() === v })
+  }),
+  check('Place supposée : oubliée si tu es loin', async () => {
+    const p = await open(T10); await start(p)
+    return p.evaluate(() => { const s = session(); s.voiture = [50.6241, 5.5667]; s.voitureSure = false; routeCache = null; return plan().S.voiture === null })
+  }),
+  check('Doute sur la voiture : une question, Non la garde, Oui la déplace', async () => {
+    const p = await open(T10, { xy: [50.6457, 5.5796] }); await start(p); const v = await p.evaluate(() => { gareIci(); return session().voiture.join() })
+    await validate(p, 8); if (!/Voiture déplacée vers Switch/.test(await p.innerText('#view'))) return false
+    await p.click('.question button:has-text("Non")'); if (await p.evaluate(() => session().voiture.join()) !== v) return false
+    await validate(p, 13); await p.click('.question button:has-text("Oui")')
+    return p.evaluate(v => session().voiture.join() !== v && session().voitureSure && !session().voitureDoute, v)
+  }),
+  check('Waze vers un arrêt en voiture : la voiture suit, sans question', async () => {
+    const p = await open(T10, { xy: [50.6457, 5.5796] }); await start(p)
+    return p.evaluate(() => { gareIci(); const s = session(); s.ordre = [8, ...s.ordre.filter(x => x !== 8)]; routeCache = null; if (plan().result[0].mode !== 'voiture') return false
+      partir(8); conclure(8, 'Validé'); return !s.voitureDoute && dist(s.voiture, geo(point(8))) < .6 })
+  }),
+  check('Retour à la voiture compté dans le trajet suivant', async () => {
+    const p = await open(T10); await start(p)
+    return p.evaluate(() => { const T = a => TR.noeuds[a], q = geo(point(1)), a = Moteur.trajet(geo(point(24)), T('P:B'), q), b = Moteur.trajet(geo(point(24)), geo(point(24)), q); return a.mode === 'voiture' && a.retour >= 8 && a.minutes > b.minutes })
+  }),
+  check('Paniers portés par deux : repasser à la voiture au troisième', async () => {
+    const p = await open(T10); await start(p)
+    return p.evaluate(() => { const S = situation(), l = [18, 54, 21].map(id => S.points.find(q => q.id === id)), X = n => Moteur.simuler({ ...S, index: null, depart: 740, xy: geo(point(18)), voiture: TR.noeuds['P:C'], portes: n, points: l.map(q => ({ ...q, panier: true })) }, [18, 54, 21]).etapes.map(e => e.materiel).join()
+      return X(2) === 'false,false,true' && X(0) === 'false,false,false' })
+  }),
+  check('Ponts et rues comptés : traverser la Meuse prend plus que la ligne droite', async () => {
+    const p = await open(T10)
+    return p.evaluate(() => { const a = geo(point(31)), b = geo(point(28)); return Moteur.pied(a, b) >= 14 && dist(a, b) < .85 && Object.keys(TR.noeuds).filter(k => pts.some(q => q.addr === k)).length >= 50 })
+  }),
+  check('Adresse ajoutée : vraies durées demandées sans envoyer ta position', async () => {
+    const p = await open(T10); const vus = []
+    await p.context().route(/openstreetmap\.de/, r => { vus.push(r.request().url()); const n = r.request().url().split(';').length, m = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => i === j ? 0 : 300)); return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { code: 'Ok', durations: m, distances: m } }) })
+    await start(p); await p.evaluate(() => { pts.push({ id: 101, day: 1, name: 'Neuf', addr: 'Rue Neuve 1, 4000 Liège', hours: '10h–20h', time: '12:00', status: 'À faire', facing: 'Oui' }); db.places = { 'Rue Neuve 1, 4000 Liège': [50.6333, 5.5777] }; window.fini = completerTrajets() })
+    await p.clock.runFor(2000); await p.evaluate(() => window.fini)
+    return vus.length === 2 && !vus.some(u => u.includes('5.5734,50.6451')) && await p.evaluate(() => Moteur.pied(geo(point(101)), geo(point(18))) === 6 && !!JSON.parse(localStorage.getItem('virage-trajets')))
+  }),
+  check('N° 11 : mention F2F noir et Full Facing gardés, rattrapage à confirmer', async () => {
+    const p = await open(T10)
+    return p.evaluate(() => { const h = detail(point(11)); return point(11).note === 'F2F noir' && point(11).facing === 'Oui' && /Rattrapage à confirmer/.test(h) && !point(11).f2f && duree(point(11)) === 7 })
+  }),
+  // ---- Plusieurs journées ----
+  check('Chaque changement réoptimise toutes les journées concernées', async () => {
+    const p = await open(T10); await start(p); await p.clock.runFor(500)
+    const etapes = {
+      'report au lendemain': () => reporterJour(31, 2),
+      'point de demain fait aujourd’hui': () => conclure(26, 'Validé'),
+      'annulation': () => annulerDernier(26),
+      'avance': () => { proches = [point(30)]; avancer(true) },
+      'changement de jour et d’heure': () => { changeTime(52); $('moveForm').dest.value = '2'; $('moveForm').time.value = '18:00'; $('moveForm').requestSubmit() },
+      'horaires modifiés demain': () => { edit(42); $('editform').hours.value = '19h–23h'; $('editform').why.value = 'x'; $('editform').requestSubmit() },
+      'point ajouté demain': () => { edit(); const f = $('editform'); f.day.value = '2'; f.name.value = 'Neuf'; f.addr.value = 'Rue des Clarisses 48, 4000 Liège'; f.hours.value = '10h–20h'; f.why.value = 'x'; f.requestSubmit() },
+      'fermeture': () => conclure(pending()[0].id, 'Fermé'),
+      'exclusion': () => { point(43).day = 3; point(43).status = 'Exclu'; save() }
+    }
+    for (const [nom, f] of Object.entries(etapes)) {
+      await p.evaluate(f); await p.clock.runFor(1500)
+      const r = await p.evaluate(() => [1, 2].map(d => {
+        const s = session(d), l = pts.filter(q => q.day === d && q.status === 'À faire').map(q => q.id), S = d === shiftDay ? situation() : situationPrevue(d), a = Moteur.simuler(S, s.ordre), b = Moteur.simuler(S, Moteur.optimiser(S))
+        return { d, cle: s.optCle === cleJour(d), memes: [...s.ordre].sort().join() === [...l].sort().join(), perte: a.manques.length - b.manques.length, retard: a.fin - b.fin }
+      }))
+      const mal = r.find(x => !x.cle || !x.memes || x.perte > 0 || x.retard > 15); if (mal) throw Error(nom + ' ' + JSON.stringify(mal))
+    }
+    return true
+  }),
+  check('Journée suivante recalculée même quand le shift n’est pas lancé', async () => {
+    const p = await open(T10); await p.clock.runFor(1000); const a = await p.evaluate(() => session(2).ordre.join())
+    await p.evaluate(() => reporterJour(28, 2)); await p.clock.runFor(1000)
+    return p.evaluate(a => session(2).ordre.includes(28) && !session(1).ordre.includes(28) && session(2).ordre.join() !== a && session(2).prevu[28] >= 1080, a)
+  }),
+  check('Petits écrans : aucun bouton rétréci, actions toujours visibles', async () => {
+    for (const [width, height] of [[320, 454], [320, 568], [375, 553], [375, 667], [390, 664], [390, 844]]) {
+      const p = await open(T10); await p.setViewportSize({ width, height }); await start(p); await p.evaluate(() => { const s = session(); s.ordre = [18, ...s.ordre.filter(x => x !== 18)]; s.voitureSure = true; s.voiture = [50.6457, 5.5796]; s.voitureDoute = { id: 24 }; save(); render() })
+      const pb = await p.evaluate(() => { const nav = document.querySelector('nav').getBoundingClientRect().top, l = [...document.querySelectorAll('.cmd button,.cmd a,.question button')].map(e => [e.textContent.trim(), e.getBoundingClientRect()]); if (l.length < 7) return 'manque'
+        const x = l.find(([, r]) => r.height < 43.5 || r.width < 44 || r.bottom > nav + 1 || r.right > innerWidth); if (x) return x[0] + ' ' + Math.round(x[1].height) + ' ' + Math.round(x[1].bottom) + '/' + nav
+        return document.documentElement.scrollWidth > innerWidth ? 'déborde' : '' })
+      await p.context().close(); if (pb) throw Error(width + '×' + height + ' ' + pb)
+    }
+    return true
   }),
   // ---- IA simulée : on teste la mécanique, pas la qualité d'un modèle ----
   check('IA : ordre proposé, contrôlé, puis réellement appliqué dans la liste', async () => {

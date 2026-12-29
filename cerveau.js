@@ -18,35 +18,17 @@ function memoire(){
  const s=session(),r=plan();if(!r)return null
  const jour=pts.filter(p=>p.day===shiftDay)
  return {currentDay:nomJour(shiftDay),currentTime:hm(r.S.depart),lastCompletedStop:s.anchor??null,activeStop:r.result[0]?.p.id??null,travelStarted:!!s.enRoute,
-  movementMode:r.result[0]?.mode||null,vehicleMinutesOnFoot:s.voiture&&r.S.xy?Moteur.aPied(dist(s.voiture,r.S.xy)):null,
+  movementMode:r.result[0]?.mode||null,vehicle:r.S.voiture?{minutesOnFoot:Moteur.pied(r.S.xy,r.S.voiture),confirmed:!!s.voitureSure}:'with user',
   remaining:r.S.points.length,completed:jour.filter(p=>p.status==='Validé').length,closed:jour.filter(p=>p.status==='Fermé').length,
   targetFinish:s.finMax?hm(s.finMax):null,projectedFinish:hm(r.sim.fin),currentDelayMinutes:Math.round(r.sim.fin-(s.finRef??r.sim.fin)),
-  material:{basketsAvailable:!s.sansPanier},recentEvents:(s.evts||[]).slice(-8).map(({version,...e})=>e)}
+  baskets:s.sansPanier?'none left':s.enMain===0?'in the car':s.portes?{inHand:s.enMain??s.portes,perTrip:s.portes}:'available',recentEvents:(s.evts||[]).slice(-8).map(({version,...e})=>e)}
 }
-// Contexte compact : numéros, minutes, horaires. Ni nom, ni adresse, ni position GPS.
 function contexte(evt){
  const r=plan(),m=memoire();if(!r||!m)return null
- const S=r.S,pt=S.points,min=(a,b)=>Moteur.trajet(a,S.voiture&&a===S.xy?S.voiture:a,b).minutes
- const h=([a,b])=>hm(a)+'-'+hm(b)
- const eligibleStops=pt.map(q=>{
-  const p=point(q.id),o={id:q.id,open:q.plages.filter(x=>x[1]>S.depart).map(h),visit:q.duree}
-  if(q.incertain)o.uncertain=true
-  if(q.pasAvant>S.depart)o.notBefore=hm(q.pasAvant)
-  if(q.rangMin)o.postponedForStops=q.rangMin
-  if(p.motif)o.postponedReason=p.motif
-  if(q.panier)o.basket=true
-  if(p.f2f)o.f2f=true
-  if(p.note)o.note=String(p.note).slice(0,140)
-  return o
- })
- const tout=pt.length<=12
- const travelMatrix={fromHere:Object.fromEntries(pt.map(q=>[q.id,Moteur.trajet(S.xy,S.voiture,q.xy).minutes])),between:Object.fromEntries(pt.map(q=>[q.id,pt.filter(x=>x!==q).map(x=>[x.id,min(q.xy,x.xy)]).sort((a,b)=>a[1]-b[1]).slice(0,tout?11:6)]))}
- const strategies=Moteur.strategies(S,r.ordre).map(x=>({name:x.nom,order:x.ordre,finish:hm(x.sim.fin),travel:x.sim.trajet,waiting:x.sim.attente,parkings:x.sim.parkings,impossible:x.sim.manques}))
- const demain=pts.filter(p=>p.day===shiftDay+1&&p.day<3&&p.status==='À faire')
- return {event:evt.type,targetStop:evt.id??null,reason:evt.motif||null,note:evt.note?String(evt.note).slice(0,300):null,details:evt.details||null,version:session().version||0,
-  situation:m,currentOrder:r.ordre,eligibleStops,travelMatrix,strategies,
-  constraints:{lastIfPossible:S.regles.dernier.filter(id=>pt.some(p=>p.id===id)),before:S.regles.avant.filter(x=>x.every(id=>pt.some(p=>p.id===id))),lockedFirstStop:tete(S)},
-  futureOpportunities:opportunites().map(p=>p.id),tomorrow:{stops:demain.length,targetPossible:evt.id&&point(evt.id)&&shiftDay<2?!!passageAutreJour(point(evt.id),shiftDay+1):null}}
+ const demain=pts.filter(p=>p.day===shiftDay+1&&p.day<3&&p.status==='À faire'),n=EVENEMENTS[evt.type]?.[1]||1
+ return Contexte.construire(r.S,r.ordre,{evt,situation:m,version:session().version||0,verrou:tete(r.S),bref:n===1,proches:n===1&&evt.type!=='PROXIMITE'?[]:opportunites().map(p=>p.id),
+  infos:id=>{const p=point(id);return {note:p.note,motif:p.motif,f2f:p.f2f}},
+  demain:/DEMAIN|MULTI|FERMETURE|RETARD|FIN/.test(evt.type)&&shiftDay<2?{stops:demain.length,targetPossible:evt.id&&point(evt.id)?!!passageAutreJour(point(evt.id),shiftDay+1):null}:null})
 }
 // ---- Événements ----
 function evenement(type,data={}){
@@ -103,7 +85,7 @@ function appliquer(rep,evt){
  if(rep.prompt==='multi-day-optimization'){j.resultat='conseil';if(d.explanation)noter(d.explanation);return save()}
  if(d.version!==rep.contexte.version)return refuser('version de planning différente de la demande')
  // Réponse tardive : les points traités entre-temps sont retirés, puis tout est contrôlé sur la situation actuelle.
- const tardive=(s.version||0)!==d.version,S=situation(),ici=ordreCourant(S),reste=new Set(S.points.map(p=>p.id)),connus=new Set(rep.contexte.eligibleStops.map(p=>p.id))
+ const tardive=(s.version||0)!==d.version,S=situation(),ici=ordreCourant(S),reste=new Set(S.points.map(p=>p.id)),connus=Contexte.numeros(rep.contexte)
  const garde=id=>reste.has(id)||!connus.has(id)
  const prop={...d,proposedOrder:(d.proposedOrder||[]).filter(garde),deferredStops:(d.deferredStops||[]).filter(x=>garde(x.id))}
  if(tardive)prop.nextStopId=null
@@ -122,10 +104,17 @@ function etatReflexion(){const e=$('reflexion');if(e)e.hidden=!reflexion}
 // Retour du réseau : un seul résumé de la situation réelle, pas de relecture événement par événement.
 window.addEventListener('online',()=>{const s=session();if(s.aReprendre){delete s.aReprendre;evenement('RESEAU')}envoyerCopie()})
 // ---- Connexion de l'appareil, coûts ----
+// Uniquement des coûts mesurés : rien n'est affiché tant qu'aucune décision n'a été facturée.
+function coutsMoyens(l){
+ const f=(x,n)=>x.toFixed(n).replace('.',','),paye=l.filter(x=>x.cout>0);if(!paye.length)return ''
+ const parJour={};for(const x of paye){const d=dateTravail(x.at);parJour[d]=(parJour[d]||0)+x.cout}
+ const moy=n=>{const k=paye.filter(x=>x.niveau===n);return k.length?f(k.reduce((s,x)=>s+x.cout,0)/k.length,4)+' $ · '+Math.round(k.reduce((s,x)=>s+(x.entree||0)+(x.cache||0),0)/k.length)+' lus, '+Math.round(k.reduce((s,x)=>s+(x.sortie||0),0)/k.length)+' écrits · '+f(k.reduce((s,x)=>s+x.ms,0)/k.length/1000,1)+' s':null}
+ return '<div class="logs">'+[['Validation',1],['Imprévu',2],['Stratégie du jour',3]].map(([t,n])=>moy(n)&&t+' : '+moy(n)).filter(Boolean).join('<br>')+'<br>Par journée : '+f(Object.values(parJour).reduce((a,b)=>a+b,0)/Object.keys(parJour).length,3)+' $ · appliquées '+l.filter(x=>x.resultat==='appliqué').length+', confirmées '+l.filter(x=>x.resultat==='parcours confirmé').length+', refusées '+l.filter(x=>x.resultat==='refusé').length+'</div>'
+}
 function reglageIA(){
  const a=acces(),l=db.ia||[],cout=l.reduce((n,x)=>n+(x.cout||0),0)
- show('Assistance intelligente',serveurActif()?'<p class="sheetPlace">Cet appareil est connecté.</p><p>'+l.length+' décision(s) · '+cout.toFixed(3).replace('.',',')+' $ au total</p>'+l.slice(-12).reverse().map(x=>'<div class="logs">'+quand(x.at)+' · '+esc(x.type)+' · '+esc(x.resultat)+(x.motif?' ('+esc(x.motif)+')':'')+' · '+(x.ms/1000).toFixed(1).replace('.',',')+' s · '+(x.cout||0).toFixed(4).replace('.',',')+' $</div>').join('')+'<button class="wide" onclick="localStorage.removeItem(\'virage-serveur\');modal.close();toast(\'Appareil déconnecté\')">Déconnecter cet appareil</button>':
- '<p class="sheetPlace">Une seule fois par appareil. Sans connexion, Virage fonctionne avec son moteur interne.</p><form id="lier"><label>Adresse du serveur<input name="url" type="url" required value="'+esc(a.url||CONFIG.serveur)+'" placeholder="https://…"></label><label>Code d’accès<input name="code" type="password" required autocomplete="off"></label><p id="lierErreur" role="alert"></p><button class="wide primary">Connecter</button></form>')
+ show('Assistance intelligente',serveurActif()?'<p class="sheetPlace">Cet appareil est connecté.</p><p>'+l.length+' décision(s) · '+cout.toFixed(3).replace('.',',')+' $ au total</p>'+coutsMoyens(l)+l.slice(-12).reverse().map(x=>'<div class="logs">'+quand(x.at)+' · '+esc(x.type)+' · '+esc(x.resultat)+(x.motif?' ('+esc(x.motif)+')':'')+' · '+(x.ms/1000).toFixed(1).replace('.',',')+' s · '+(x.cout||0).toFixed(4).replace('.',',')+' $</div>').join('')+(CONFIG.essai?'<a class="wide" href="./comparer.html">Comparer avec et sans IA</a>':'')+'<button class="wide" onclick="localStorage.removeItem(\'virage-serveur\');modal.close();toast(\'Appareil déconnecté\')">Déconnecter cet appareil</button>':
+ '<p class="sheetPlace">Une seule fois par appareil. Sans connexion, Virage fonctionne avec son moteur interne.</p>'+'<form id="lier"><label '+(CONFIG.serveur?'hidden':'')+'>Adresse du serveur<input name="url" type="url" required value="'+esc(a.url||CONFIG.serveur)+'" placeholder="https://…"></label><label>Code d’accès<input name="code" type="password" required autocomplete="off"></label><p id="lierErreur" role="alert"></p><button class="wide primary">Connecter</button></form>')
  const f=$('lier');if(f)f.onsubmit=async e=>{
   e.preventDefault();const v=Object.fromEntries(new FormData(f)),url=v.url.replace(/\/+$/,'')
   try{

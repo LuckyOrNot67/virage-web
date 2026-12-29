@@ -141,7 +141,6 @@ main:has(.leg){padding-top:16px}
 .screenHome{height:100dvh;overflow:hidden;overscroll-behavior:none;display:flex;flex-direction:column}
 .screenHome main{flex:1;min-height:0;width:100%;padding-bottom:0}
 .screenHome footer{display:none}
-.screenHome .home{transform-origin:top center}
 .home .memo{display:block;width:100%;border:0;background:#fff5da;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;padding:7px 10px;margin-top:7px;min-height:34px}
 .home .eyebrow{letter-spacing:0;font-size:14px}
 .home .pad>.row button{padding:8px 10px}
@@ -269,3 +268,59 @@ main:has(.leg){padding-top:16px}
 [contenteditable]{outline-offset:4px;-webkit-user-select:text;user-select:text}
 @media(max-height:730px){.screenHome .finLigne{margin-top:3px;font-size:13px}.screenHome .proche{min-height:40px;margin-bottom:5px}}
 @media(max-height:730px){.screenHome .locState,.screenHome .topprogress .bar{display:none}.screenHome .topprogress{padding:5px 3px}.screenHome .finLigne{margin-top:0}.screenHome .proche{font-size:13px;padding:6px 10px;gap:7px;min-height:44px;line-height:1.2}.screenHome .home .posters{padding:4px 8px}.screenHome .home .memo{margin-top:4px;padding:5px 9px;min-height:30px}.screenHome .home .info{margin-top:3px}}
+
+/* Accueil en service : une seule page, boutons toujours à taille normale */
+.screenHome main{overflow-y:auto;overscroll-behavior:contain}
+.screenHome #view:has(.arret){height:100%}
+.screenHome .home:has(.arret){height:100%;display:flex;flex-direction:column}
+.screenHome .home:has(.arret)>*{flex:none}
+.screenHome .home>.arret{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
+.arret>.tripStart{flex:none}
+.screenHome .home .arret>.pad{display:flex;flex-direction:column;min-height:0;padding-bottom:12px}
+.infos{overflow-y:auto;min-height:64px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.infos>.row{align-items:flex-start}
+.infos .row button{padding:8px 12px;min-height:44px;flex:none}
+.infos .row .eyebrow{padding-top:6px;line-height:1.3}
+.home .infos .memo{min-height:40px}
+.cmd{flex:none}
+.question{display:flex;align-items:center;gap:8px;background:#fff2cf;color:#5e3200;border-radius:13px;padding:6px 6px 6px 12px;margin-bottom:8px;font-size:14px;font-weight:600;line-height:1.25}
+.question span{flex:1;min-width:0}
+.question button{min-height:44px;min-width:52px;padding:8px 10px}
+.posters.doute{background:#f3f5fa;color:#43506a;border-color:#d8dfec}
+.posters.doute strong{background:#2b3346;color:#fff}
+.lien{display:inline;min-height:0;padding:0;border:0;background:none;font-size:inherit;color:#1742ce}
+.essai{background:#7a3cff;color:#fff;border-radius:7px;font-size:11px;letter-spacing:.06em;font-weight:800;padding:3px 6px}
+.serre1 .topprogress{padding:5px 3px 6px!important}
+.serre1 .topprogress .bar{margin-top:5px;height:4px}
+.serre1 .finLigne{margin-top:3px}
+.serre1 .tripStart{padding:7px 12px}
+.serre1 .home .arret>.pad{padding:5px 10px 8px!important}
+.serre1 .cmd .actions,.serre1 .cmd .wide{margin-top:6px!important}
+.serre1 .cmd .actions>*,.serre1 .cmd .wide{padding:8px 5px;min-height:44px}
+.serre1 .home .proche,.serre1 .question{margin-bottom:5px}
+.serre1 .infos .info{margin-top:5px;font-size:15px}
+.serre1 .infos .big{font-size:20px;margin:0}
+.serre2 .locState,.serre2 .topprogress .bar{display:none}
+.serre2 .infos .kit{padding:3px 7px;font-size:13px;margin-top:4px}
+.serre2 .home .infos .posters{margin:3px 0;padding:4px 7px}
+.serre2 .home .infos .memo{margin-top:4px;padding:4px 8px}
+.serre2 .footOps{margin-top:0}
+.serre2 .infos>.row{align-items:center}
+.serre2 .infos .row .eyebrow{padding:0}
+.serre3 .infos .row .eyebrow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.serre3 .proche span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.serre2 header>div{height:50px}
+.serre2 .tripStart small{margin-top:0}
+.serre3 .topprogress{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 3px 4px!important}
+.serre3 .topprogress .row{margin:0;display:block;white-space:nowrap}
+.serre3 .topprogress .row:first-child b{display:none}
+.serre3 .proche{padding:4px 10px;font-size:13px}
+.serre3 .cmd{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.serre3 .cmd .actions{display:contents}
+.serre3 .cmd .wide{grid-column:1/-1;margin:0!important}
+.serre3 .cmd .actions>*{min-width:0}
+.serre3 .footOps button{padding:4px 8px;font-size:13px}
+@media(max-height:480px){.serre3 nav button{flex-direction:row;min-height:46px;font-size:12px;gap:3px;padding:4px 0}.serre3 nav svg{width:17px;height:17px}.screenHome.serre3 main{padding-bottom:calc(58px + env(safe-area-inset-bottom))}.serre3 .footOps{display:none}.serre3 .cmd{grid-template-columns:repeat(4,1fr)}.serre3 .cmd .wide{order:-1}.serre3 .tripStart small{display:none}.serre3 .cmd .actions>*{font-size:12px;flex-direction:column;gap:1px;padding:3px 1px}.serre3 .cmd .actions svg{width:16px;height:16px}}
+@media(max-width:340px){#gps #elapsed,#gps{font-size:14px}.sheetOption b{font-size:15px}#modal{padding-left:14px;padding-right:14px}.puces button{padding:8px 10px}}
+header button{white-space:nowrap}
+@media(max-width:400px){.brand:has(.essai){gap:5px;font-size:0}.brand .essai{font-size:11px}}

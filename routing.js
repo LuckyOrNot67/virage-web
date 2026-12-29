@@ -1,10 +1,13 @@
 // Repères de quartier approximatifs, remplacés par ICAR si l'adresse correspond.
 const zones=source.zones||{}
+// Trajets réels embarqués, complétés pour les adresses ajoutées ou importées.
+let TR=lireStock('virage-trajets');if(!TR?.noeuds||TR.base!==TRAJETS.date)TR=TRAJETS
+Moteur.charger(TR)
 let fix=null,gpsMsg='',lastWatch=0,routeCache=null
-const geo=p=>db.places?.[p.addr]||(seed.find(q=>q.id===p.id)?.addr===p.addr?zones[p.id]:null)
+const geo=p=>TR.noeuds[p.addr]||db.places?.[p.addr]||(seed.find(q=>q.id===p.id)?.addr===p.addr?zones[p.id]:null)
 const dist=Moteur.dist
 async function lookup(d){
- const targets=pts.filter(p=>p.day===d&&!db.places?.[p.addr]&&seed.find(x=>x.id===p.id)?.addr===p.addr)
+ const targets=pts.filter(p=>p.day===d&&p.addr&&!TR.noeuds[p.addr]&&!db.places?.[p.addr])
  const clean=x=>x.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'')
  for(let i=0;i<targets.length;i+=7){
  let batch=targets.slice(i,i+7),keys=batch.map(p=>{
@@ -22,11 +25,36 @@ async function lookup(d){
  if(!data.features)break
  for(let {attributes:a,geometry:g} of data.features){
  let k=keys.find(k=>k.zip===a.CODE_POSTAL&&k.num===a.ADR_NUMERO&&clean(a.RUE_NM)===k.street)
- if(k&&g&&dist([g.y,g.x],zones[k.p.id])<8){db.places??={};db.places[k.p.addr]=[g.y,g.x]}
+ const z=seed.find(q=>q.id===k?.p.id)?.addr===k?.p.addr?zones[k?.p.id]:null
+ if(k&&g&&(!z||dist([g.y,g.x],z)<8)){db.places??={};db.places[k.p.addr]=[g.y,g.x]}
  }
  save();refreshRoute()
  }catch{break}
  }
+ completerTrajets()
+}
+// Vraies durées pour les lieux qui n'en ont pas encore. Seules les coordonnées des établissements sont envoyées, jamais ta position.
+let trajetsEnCours=false
+async function completerTrajets(){
+ const ajout={}
+ for(const p of pts)if(p.day<3&&p.addr&&!TR.noeuds[p.addr]&&db.places?.[p.addr])ajout[p.addr]=db.places[p.addr]
+ const actifs=new Set(pts.map(p=>p.addr)),noeuds=Object.fromEntries([...Object.entries(TR.noeuds).filter(([a])=>a.startsWith('P:')||actifs.has(a)),...Object.entries(ajout)])
+ const l=Object.values(noeuds);if(!Object.keys(ajout).length||l.length>100||trajetsEnCours||!navigator.onLine)return
+ trajetsEnCours=true
+ try{
+  const table=async(profil,mode,a)=>{
+   const r=await(await fetch('https://routing.openstreetmap.de/routed-'+profil+'/table/v1/'+mode+'/'+l.map(x=>x[1]+','+x[0]).join(';')+'?annotations='+a,{signal:AbortSignal.timeout(20000)})).json()
+   if(r.code!=='Ok'||r.durations.some(x=>x.some(v=>v===null)))throw Error(r.code)
+   return r
+  }
+  const pied=await table('foot','foot','duration');await new Promise(r=>setTimeout(r,1200))
+  const auto=await table('car','driving','duration,distance'),plat=(m,f)=>m.map(r=>r.map(v=>Math.round(v/f)))
+  TR={base:TRAJETS.date,noeuds,pied:plat(pied.durations,6),auto:plat(auto.durations,6),km:plat(auto.distances,100)}
+  localStorage.setItem('virage-trajets',JSON.stringify(TR));Moteur.charger(TR);routeCache=null
+  for(const d of [0,1,2])if(db.sessions[d])delete db.sessions[d].optCle
+  save();refreshRoute()
+ }catch{}
+ trajetsEnCours=false
 }
 function fresh(){return fix&&Date.now()-fix.at<90000&&day===shiftDay?fix.xy:null}
 function refreshRoute(){
@@ -69,7 +97,7 @@ const maintenant=()=>minute(clock())
 const auMoteur=(p,d=p.day)=>{
  const h=Moteur.plages(p.hours,{jour:nomJour(d),note:p.note,prevu:p.time})
  const plages=p.until?h.plages.map(([a,b])=>[a,Math.min(b,minute(p.until))]).filter(([a,b])=>b>a):h.plages
- return {id:p.id,xy:geo(p),plages,incertain:h.incertain,duree:duree(p),pasAvant:p.fixed?minute(p.time):0,rangMin:p.later||0,panier:p.facing!=='Non'}
+ return {id:p.id,xy:geo(p),place:TR.noeuds['P:'+p.park]||null,plages,incertain:h.incertain,duree:duree(p),pasAvant:p.fixed?minute(p.time):0,rangMin:p.later||0,panier:p.facing!=='Non'}
 }
 // Premier passage possible pour un point à partir de t, visite complète comprise.
 function slot(p,t){
@@ -77,15 +105,51 @@ function slot(p,t){
  const c=Moteur.creneau(auMoteur(p,p.day??shiftDay),t)
  return c?{m:c.m,end:c.fin,wait:c.attente}:{m:t,end:0,wait:0}
 }
-// Voiture supposée à plus de 1,2 km de toi : tu l'as reprise, elle est donc avec toi.
-const voitureProche=(v,xy)=>v&&xy&&dist(v,xy)>1.2?null:v||null
+// Un stationnement confirmé reste, quelle que soit la distance : seule une action de ta part le déplace.
+// Une place seulement supposée par l'app n'est plus crue si tu es à plus de 1,2 km.
+const voitureConnue=(s,xy)=>!s.voiture?null:s.voitureSure||!xy||dist(s.voiture,xy)<=1.2?s.voiture:null
 function situation(d=shiftDay,points){
  const s=session(d),ancre=point(s.anchor),live=d===shiftDay&&s.state
  const xy=(d===shiftDay&&fresh())||(ancre&&geo(ancre))||null
- return {depart:live||d===shiftDay?maintenant():0,xy,voiture:voitureProche(s.voiture,xy),finMax:s.finMax||0,sansPanier:!!s.sansPanier,
+ return {depart:live||d===shiftDay?maintenant():0,xy,voiture:voitureConnue(s,xy),enMain:s.enMain??undefined,portes:s.portes||0,finMax:s.finMax||0,sansPanier:!!s.sansPanier,
   regles:{dernier:regles.dernier||[],avant:regles.avant||[]},
   points:(points||pts.filter(p=>p.day===d&&p.status==='À faire')).map(p=>{const q=auMoteur(p,d);if(!s.anchor&&regles.pasEnPremier?.[d]?.includes(p.id))q.rangMin=Math.max(q.rangMin,1);return q})}
 }
+// ---- Journées pas encore commencées ----
+// Chaque journée garde son propre ordre optimisé. Dès que ses points, horaires ou consignes changent, elle est recalculée,
+// quelle que soit l'action d'origine : report, avance, retrait, ajout, modification, annulation, restauration.
+const cleJour=d=>JSON.stringify([pts.filter(p=>p.day===d&&p.status==='À faire').map(p=>[p.id,p.addr,p.hours,p.note,p.fixed?p.time:'',p.until||'',p.later||0,!!p.f2f,p.facing]).sort((a,b)=>a[0]-b[0]),session(d).finMax||0,!!session(d).sansPanier,session(d).portes||0])
+function debutJour(d,l){
+ const prevu=Math.min(540,...l.filter(p=>p.time&&!p.fixed).map(p=>mins(p.time)).filter(m=>m>=360))
+ return DATES[d]===dateTravail()?Math.max(prevu,maintenant()):prevu
+}
+function situationPrevue(d,l=pts.filter(p=>p.day===d&&p.status==='À faire')){return {...situation(d,l),depart:debutJour(d,l),voiture:null,xy:null}}
+function joursAJour(){
+ const faits=[]
+ for(let d=shiftDay;d<3;d++){
+  const s=session(d),k=cleJour(d);if(s.optCle===k||s.state==='end')continue
+  if(d===shiftDay&&s.state){
+   if(s.state==='on'&&!locating()&&recalculer('Suite recalculée après un changement',{fort:true}))faits.push(d)
+   if(!locating())s.optCle=k
+   continue
+  }
+  const l=pts.filter(p=>p.day===d&&p.status==='À faire'),t=db.sessions[d]??={}
+  if(!l.length){delete t.ordre;delete t.prevu;t.optCle=k;continue}
+  const S=situationPrevue(d,l),ids=new Set(l.map(p=>p.id)),initial=(t.ordre||[]).filter(id=>ids.has(id))
+  let sim=Moteur.simuler(S,Moteur.optimiser(S,{initial,essais:25000}))
+  // Petite journée : partir plus tard si l'on finit à la même heure sans perdre un point, au lieu d'attendre devant des portes fermées.
+  if(l.length<=12)for(let h=S.depart+30,fin=sim.fin,n=sim.manques.length;h<fin;h+=30){
+   const S2={...S,index:null,depart:h},b=Moteur.simuler(S2,Moteur.optimiser(S2,{initial,essais:2500}))
+   if(b.manques.length<=n&&b.fin<=fin+10)sim=b
+  }
+  t.ordre=[...sim.etapes.map(e=>e.id),...sim.manques];t.prevu=Object.fromEntries(sim.etapes.map(e=>[e.id,e.passage]));t.impossibles=sim.manques;t.finPrevue=sim.fin;t.optCle=k
+  faits.push(d)
+ }
+ if(faits.length)localStorage.setItem(key,JSON.stringify(db))
+ return faits
+}
+let joursTimer
+function programmerJours(){clearTimeout(joursTimer);joursTimer=setTimeout(()=>{if(joursAJour().length&&!modal.open&&!swipe&&!document.activeElement?.matches('input,textarea,select')&&(page===3||page===0))render()},120)}
 // L'ordre retenu est mémorisé : il ne change que sur un événement, jamais tout seul à chaque minute.
 function ordreCourant(S){
  const s=session(),ids=new Set(S.points.map(p=>p.id))
@@ -110,7 +174,7 @@ function plan(){
  const result=sim.etapes.map(e=>{
   const p=point(e.id)
   calc[p.id]={m:e.passage,delta:e.passage-plannedMinute(p),warn:e.attente?'Attendre l’ouverture':e.marge<20?'Fermeture proche':''}
-  return {p,loc:geo(p),km:e.km,drive:e.trajet,arrival:e.arrivee,walk:e.mode==='pied',mode:e.mode,parking:e.parking,m:e.passage,end:e.ferme,wait:e.attente,marge:e.marge,fin:e.fin}
+  return {p,loc:geo(p),km:e.km,drive:e.trajet,arrival:e.arrivee,walk:e.mode==='pied',mode:e.mode,parking:e.parking,retour:e.retour,materiel:e.materiel,m:e.passage,end:e.ferme,wait:e.attente,marge:e.marge,fin:e.fin}
  })
  const missed=sim.manques.map(id=>{
   const p=point(id),v=Moteur.creneau(auMoteur(p),S.depart)
@@ -136,7 +200,8 @@ const tete=S=>{
 // « fort » : événement marquant (hors ordre, fermeture, report), toute la suite est rejouée au moindre gain réel.
 function recalculer(raison,{force=false,fort=false}={}){
  if(session().state!=='on'||locating())return false
- const S=situation(),ici=ordreCourant(S),t=tete(S)
+ const s0=session(),S=situation(),ici=ordreCourant(S),t=tete(S)
+ s0.optCle=cleJour(shiftDay)
  if(S.points.length<2)return false
  const o=Moteur.optimiser(S,{initial:ici,fixe:t!==null?[t]:[]}),a=Moteur.simuler(S,ici),b=Moteur.simuler(S,o),gain=a.cout-b.cout
  const bloque=a.manques.length>b.manques.length||(a.etapes[0]?.attente>Moteur.ATTENTE_MAX&&b.etapes[0]?.attente<=Moteur.ATTENTE_MAX)
@@ -180,7 +245,11 @@ function positionRecue(xy){
   recalculer('Recalculé depuis ta nouvelle position');evenement('POSITION')
  }
 }
-function partir(id){const s=session();if(s.state==='on'&&point(id)?.day===shiftDay&&point(id).status==='À faire'){s.enRoute=id;save()}}
+function partir(id){
+ const s=session();if(s.state!=='on'||point(id)?.day!==shiftDay||point(id).status!=='À faire')return
+ // Départ demandé vers un arrêt prévu en voiture : la voiture part avec toi.
+ s.enRoute=id;s.enVoiture=plan()?.result.find(c=>c.p.id===id)?.mode==='voiture'&&(plan().result[0].p.id===id);save()
+}
 // Arrêts enchaînés à pied depuis le même stationnement.
 function boucle(){
  const r=plan()?.result||[];let n=r.findIndex((c,i)=>i>0&&!c.walk);if(n<0)n=r.length
@@ -193,10 +262,10 @@ function materiel(l){
 // Meilleure insertion dans une autre journée. Rien n'est inventé : null si aucun créneau connu.
 function passageAutreJour(p,d){
  if(d>2||!days[d]||/exclus/i.test(days[d]))return null
- const autres=pts.filter(q=>q.day===d&&q.status==='À faire'),debut=Math.min(...autres.map(q=>mins(q.time)),540)
+ const autres=pts.filter(q=>q.day===d&&q.status==='À faire'&&q.id!==p.id),live=d===shiftDay&&session().state==='on'
  const q={...p,day:d,fixed:false,until:'',later:0,time:seed.find(x=>x.id===p.id)?.time||p.time}
- const S={...situation(d,[...autres,q]),depart:d===shiftDay?maintenant():debut,voiture:null}
- const base=autres.map(x=>x.id),avant=Moteur.simuler(S,base)
+ const S=live?situation(d,[...autres,q]):situationPrevue(d,[...autres,q])
+ const place=new Map((session(d).ordre||[]).map((id,i)=>[id,i])),base=autres.map(x=>x.id).sort((a,b)=>(place.get(a)??99)-(place.get(b)??99)),avant=Moteur.simuler(S,base)
  let mieux=null
  for(let k=0;k<=base.length;k++){
   const sim=Moteur.simuler(S,[...base.slice(0,k),p.id,...base.slice(k)]),e=sim.etapes.find(x=>x.id===p.id)
@@ -221,7 +290,7 @@ function opportunites(){
 }
 function sourceLabel(){if(fix&&!fresh()&&day===shiftDay)gpsMsg='Signal GPS ancien';return fresh()?'GPS actif · ± '+fix.acc+' m':(gpsMsg?gpsMsg+' · ':'')+(session(day).anchor?'Depuis '+esc(point(session(day).anchor)?.name):'Ordre prévu')}
 const dureeTexte=n=>{n=Math.round(n);const h=Math.floor(n/60),m=n%60;return (h?h+' h ':'')+(m||!h?m+' min':'').trim()}
-function travelText(c){return (c.walk?'À pied':c.mode==='inconnu'?'Trajet':'En voiture')+' · ≈ '+dureeTexte(c.drive)}
+function travelText(c){return (c.walk?c.materiel?'À pied par la voiture':'À pied':c.mode==='inconnu'?'Trajet':'En voiture')+' · ≈ '+dureeTexte(c.drive)}
 function tripSummary(p){
  const r=plan(),c=r?.result[0]
  if(!c||c.km===null){
@@ -229,7 +298,7 @@ function tripSummary(p){
   return '<b>'+esc(msg)+'</b><small>Passage prévu vers '+(c?hm(c.m):esc(p.time))+' · durée du trajet indisponible</small>'
  }
  const delta=c.m-plannedMinute(p)
- const note=c.wait?'Passage à '+hm(c.m):c.marge<20?'Ferme à '+hm(c.end):c.parking?'Stationnement inclus · 10 min':'Prévu à '+hm(plannedMinute(p))
+ const note=c.wait?'Passage à '+hm(c.m):c.marge<20?'Ferme à '+hm(c.end):c.materiel&&c.walk?'Panier à reprendre · '+dureeTexte(c.retour)+' jusqu’à la voiture':c.parking?(c.retour>1?dureeTexte(c.retour)+' jusqu’à la voiture · ':'')+'stationnement inclus':'Prévu à '+hm(plannedMinute(p))
  return '<div class="row"><b>'+travelText(c)+'</b><strong class="'+(delta>0?'late':delta<0?'early':'')+'">Arrivée '+hm(c.arrival)+'</strong></div><small>'+note+(delta?' · '+dureeTexte(Math.abs(delta))+' '+(delta>0?'de retard':'d’avance'):' · à l’heure')+'</small>'
 }
 function finTexte(){
@@ -241,7 +310,9 @@ function pourquoi(c,r){
  const l=[]
  if(c.marge<40)l.push('Ferme à '+hm(c.end)+' : à faire en priorité.')
  if(c.wait)l.push('Ouvre à '+hm(c.m)+', aucun autre arrêt utile avant.')
- if(c.walk&&c.km!==null)l.push('Accessible à pied, sans reprendre la voiture.')
+ if(c.materiel&&c.walk)l.push('Il te faut un panier : passage par la voiture compté.')
+ else if(c.walk&&c.km!==null)l.push('Accessible à pied, sans reprendre la voiture.')
+ if(c.mode==='voiture'&&c.retour>1)l.push('Retour à la voiture : '+dureeTexte(c.retour)+' à pied, compté.')
  const b=boucle().length;if(b>1)l.push(b+' arrêts s’enchaînent à pied dans ce secteur.')
  if(!l.length)l.push('Meilleur départ pour la suite, trajets et horaires compris.')
  if(r.missed.length)l.push(r.missed.length+' point(s) sans créneau aujourd’hui.')
@@ -254,7 +325,7 @@ function route(){
  $('view').innerHTML='<section class="card home pad"><h2>Prochain trajet</h2><p class="thin">'+sourceLabel()+' · '+finTexte()+'</p>'+(c?'<div class="next"><h3>'+esc(c.p.name)+'</h3><p>'+esc(c.p.addr)+'</p><b>'+(c.km===null?'Position à confirmer':travelText(c)+(c.km?' · '+c.km.toFixed(1).replace('.',',')+' km':''))+'</b></div><p>'+pourquoi(c,r)+'</p>'+links(c.p.addr,c.p.id):'<p>Plus de point à faire aujourd’hui.</p>')
  +(b.length?'<div class="next"><b>'+(b.length>1?'Boucle à pied · '+b.length+' arrêts':'À préparer')+'</b><p>'+(b.length>1?b.map(x=>esc(x.p.name)).join(' → '):'')+'</p><p>'+materiel(b)+'</p></div>':'')
  +(dec.length?'<h3 style="margin:14px 0 4px">Derniers choix</h3>'+dec.map(d=>'<p class="logs">'+new Date(d.at).toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels'})+' · '+esc(d.texte)+'</p>').join(''):'')
- +'<div class="actions"><button onclick="reorganiser()">Réorganiser la journée</button><button onclick="joursSuivants()">Jours suivants</button></div><div class="actions">'+gpsButton()+'</div><small>Temps estimés à vol d’oiseau, sans trafic. Pause et fin coupent le GPS.</small></section>'
+ +'<div class="actions"><button onclick="reorganiser()">Réorganiser la journée</button><button onclick="joursSuivants()">Jours suivants</button></div><div class="actions">'+gpsButton()+'</div><small>'+(r.sim.retourVoiture>1?'Dernier arrêt à '+dureeTexte(r.sim.retourVoiture)+' à pied de la voiture. ':'')+'Durées calculées sur les vraies rues, sans trafic en direct. Pause et fin coupent le GPS. Trajets © <a class="lien" target="_blank" rel="noopener" href="https://www.openstreetmap.org/fixthemap">OpenStreetMap</a>, FOSSGIS.</small></section>'
 }
 function reorganiser(){
  delete session().enRoute
@@ -263,12 +334,13 @@ function reorganiser(){
 }
 // Points qui ne passent pas là où ils sont prévus : proposition, jamais de déplacement automatique.
 function propositionsJours(){
+ joursAJour()
  const l=[]
  for(let d=shiftDay;d<3;d++){
   const live=d===shiftDay&&session().state==='on',autres=pts.filter(p=>p.day===d&&p.status==='À faire');if(!autres.length)continue
   let manques
   if(live)manques=(plan()?.missed||[]).map(c=>c.p.id)
-  else{const S={...situation(d),depart:d===shiftDay?maintenant():Math.min(...autres.map(p=>mins(p.time)))};manques=Moteur.simuler(S,Moteur.optimiser(S,{essais:12000})).manques}
+  else manques=session(d).impossibles||[]
   for(const id of manques)for(let e=shiftDay;e<3;e++)if(e!==d){const v=passageAutreJour(point(id),e);if(v){l.push({id,d:e,m:v.m});break}}
  }
  return l
@@ -278,11 +350,12 @@ function joursSuivants(){
  evenement('MULTI_JOURS')
  show('Jours suivants',l.length?'<p class="sheetPlace">Ces points ne passent pas à la date prévue.</p>'+l.map(x=>'<button class="wide" onclick="reporterJour('+x.id+','+x.d+')">'+esc(point(x.id).name)+' → '+nomJour(x.d)+' vers '+hm(x.m)+'</button>').join(''):'<p class="sheetPlace">Tous les points restants ont une place à leur date, d’après les horaires connus.</p>')
 }
+// L'accueil ne rétrécit jamais : il se resserre par paliers, et au besoin les informations défilent au-dessus des boutons.
 function fitHome(){
- let el=document.querySelector('#view>.home'),main=document.querySelector('main')
- if(!el||page!==0)return
- let available=main.clientHeight-parseFloat(getComputedStyle(main).paddingTop)-parseFloat(getComputedStyle(main).paddingBottom)-4
- el.style.transform='scale('+Math.min(1,Math.max(.35,available/el.offsetHeight))+')'
+ const el=document.querySelector('#view>.home'),c=document.body.classList
+ for(const n of [1,2,3])c.remove('serre'+n)
+ const infos=el?.querySelector('.infos');if(!infos||page!==0)return
+ for(const n of [1,2,3]){if(infos.scrollHeight<=infos.clientHeight+1&&el.scrollHeight<=el.clientHeight+1)return;c.add('serre'+n)}
 }
 window.addEventListener('resize',fitHome)
 document.addEventListener('visibilitychange',()=>{

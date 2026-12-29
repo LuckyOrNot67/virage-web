@@ -1,0 +1,42 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Virage · avec et sans IA</title>
+<style>*{box-sizing:border-box}body{margin:0 auto;max-width:680px;padding:max(16px,env(safe-area-inset-top)) 16px 40px;font:16px -apple-system,Arial,sans-serif;color:#152446;background:#f2f5fb}h1{font-size:24px}button,a.b{min-height:50px;width:100%;border:0;border-radius:13px;font:600 16px -apple-system,Arial;background:#204ff0;color:#fff;margin-top:8px;display:grid;place-items:center;text-decoration:none}button:disabled{opacity:.5}a.b,.doux{background:#e3e9fb;color:#204ff0}section{background:#fff;border-radius:15px;padding:14px;margin-top:10px}p{line-height:1.45}small{color:#596881}b.ok{color:#06754d}b.non{color:#ae3a31}label{display:block;padding:8px 0}label input{width:20px;height:20px;vertical-align:-4px}</style>
+<h1>Avec et sans IA</h1><p>Les mêmes situations, calculées par le moteur du téléphone, puis revues par Claude. Chaque réponse est contrôlée comme pendant un shift. Ta progression n’est pas touchée.</p>
+<section><label><input type="checkbox" class="n" value="1" checked> Validations</label><label><input type="checkbox" class="n" value="2" checked> Imprévus et replanifications</label><label><input type="checkbox" class="n" value="3"> Démarrages de journée (plus cher)</label><p id="estime"></p><button id="go">Lancer la comparaison</button><button id="copier" class="doux" hidden>Copier les résultats</button><a class="b" href="./">Retour à Virage</a></section><div id="bilan"></div><div id="res"></div>
+<script src="config.js"></script><script src="trajets.js"></script><script src="data.js"></script><script src="moteur.js"></script><script src="contexte.js"></script><script src="cas.js"></script>
+<script>
+const $=id=>document.getElementById(id),{cas,S:faire}=preparerCas(Moteur,TRAJETS,liege,liege.zones),acces=lireStock('virage-serveur'),hm=Moteur.hm
+const f=(x,n)=>x.toFixed(n).replace('.',','),ech=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))
+const PROMPT={VALIDATION:['validation-review',1],HORS_ORDRE:['validation-review',2],RETARD:['late-route-recovery',2],FERMETURE_PROCHE:['late-route-recovery',2],FIN_MODIFIEE:['late-route-recovery',2],RESEAU:['late-route-recovery',2],FERMETURE:['closure-analysis',2],REPLANIF_AUTO:['automatic-reschedule',2],VOITURE:['parking-strategy',2],ANTICIPE:['early-route-opportunity',2],MATERIEL:['material-planning',2],DEMARRAGE:['full-day-optimization',3]}
+const choisis=()=>{const n=[...document.querySelectorAll('.n:checked')].map(x=>+x.value);return cas.filter(c=>n.includes(PROMPT[c[5].type][1]))}
+const estimer=()=>{const l=choisis();$('estime').innerHTML=l.length+' situations, environ '+f(l.reduce((s,c)=>s+[0,.0006,.025,.13][PROMPT[c[5].type][1]],0),2)+' $ (estimation). Le serveur s’arrête de lui-même au plafond du jour.'+(acces?'':'<br><b class="non">Relie d’abord cet appareil : Récap → Assistance.</b>');$('go').disabled=!acces||!l.length}
+document.querySelectorAll('.n').forEach(x=>x.onchange=estimer);estimer()
+let sorties=[]
+$('go').onclick=async()=>{
+ $('go').disabled=true;sorties=[];$('res').innerHTML='';$('bilan').innerHTML=''
+ for(const [nom,points,h,xy,o,evt] of choisis()){
+  $('go').textContent='En cours · '+nom
+  const s=faire(points,h,xy,o||{}),t0=performance.now(),ordre=Moteur.optimiser(s),local=Moteur.simuler(s,ordre),msLocal=performance.now()-t0,[prompt,niveau]=PROMPT[evt.type]
+  const par=id=>liege.points.find(p=>p.id===id)||{}
+  const ctx=Contexte.construire(s,ordre,{evt,version:1,bref:niveau===1,situation:{currentDay:'mardi',currentTime:h,remaining:s.points.length,targetFinish:o.finMax||null,projectedFinish:hm(local.fin),baskets:o.sansPanier?'none left':'available',vehicle:o.voiture?{minutesOnFoot:Moteur.pied(xy,o.voiture),confirmed:true}:'with user',recentEvents:[{type:evt.type,time:h}]},infos:id=>({note:par(id).note,f2f:par(id).f2f,motif:id===evt.id?evt.motif:null})})
+  const x={nom,niveau,local,msLocal,etat:'échec'},t1=performance.now()
+  try{
+   const r=await fetch(acces.url+'/decision',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+acces.jeton},body:JSON.stringify({prompt,niveau,contexte:ctx})}),v=await r.json()
+   x.ms=performance.now()-t1;x.mesure=v.mesure||{}
+   if(!r.ok)x.motif=v.erreur
+   else{
+    x.texte=v.decision.explanation
+    if(v.decision.decision==='KEEP'||!v.decision.proposedOrder.length)x.etat='parcours confirmé'
+    else{const c=Moteur.verifier(s,v.decision,ordre);if(c.ok){x.etat=c.identique?'parcours confirmé':'ordre changé';x.ia=c.sim}else{x.etat='refusé';x.motif=c.motif}}
+   }
+  }catch(e){x.motif=e.message}
+  sorties.push(x);montrer(x);bilan()
+  if(/plafond/.test(x.motif||''))break
+ }
+ $('go').textContent='Relancer';$('go').disabled=false;$('copier').hidden=false
+}
+const resume=r=>r.etapes.length+' points · fin '+hm(r.fin)+' · trajet '+r.trajet+' min · attente '+r.attente+' min'
+function montrer(x){const e=document.createElement('section');e.innerHTML='<b>'+ech(x.nom)+'</b><p>Sans IA : '+resume(x.local)+'<br>Avec IA : '+(x.ia?resume(x.ia):x.etat==='parcours confirmé'?'identique':'moteur du téléphone gardé')+'</p><p><b class="'+(x.etat==='refusé'||x.etat==='échec'?'non':'ok')+'">'+x.etat+'</b>'+(x.motif?' · '+ech(x.motif):'')+(x.texte?'<br>« '+ech(x.texte)+' »':'')+'</p><small>'+f((x.ms||0)/1000,1)+' s · '+(x.mesure?.entree??'?')+' tokens lus, '+(x.mesure?.sortie??'?')+' écrits · '+f(x.mesure?.cout||0,4)+' $</small>';$('res').append(e)}
+function bilan(){const n=k=>sorties.filter(x=>x.etat===k).length,c=sorties.reduce((s,x)=>s+(x.mesure?.cout||0),0),g=sorties.filter(x=>x.ia),d=g.reduce((s,x)=>s+x.ia.fin-x.local.fin,0),p=g.reduce((s,x)=>s+x.ia.etapes.length-x.local.etapes.length,0)
+ $('bilan').innerHTML='<section><b>'+sorties.length+' situations · '+f(c,3)+' $</b><p>Confirmés : '+n('parcours confirmé')+' · changés : '+n('ordre changé')+' · refusés : '+n('refusé')+' · échecs : '+n('échec')+(g.length?'<br>Quand l’ordre change : '+(p>0?'+':'')+p+' point(s), fin '+(d>0?'+':'')+d+' min au total':'')+'</p></section>'}
+$('copier').onclick=async()=>{const t=sorties.map(x=>[x.nom,'niveau '+x.niveau,'sans IA '+resume(x.local),'avec IA '+(x.ia?resume(x.ia):'='),x.etat,x.motif||'',x.texte||'',(x.mesure?.modele||''),(x.mesure?.entree??'')+'/'+(x.mesure?.cache??'')+'/'+(x.mesure?.sortie??''),f(x.mesure?.cout||0,5)+' $',Math.round(x.ms||0)+' ms'].join(' | ')).join('\n');await navigator.clipboard.writeText(t);$('copier').textContent='Copié'}
+</script></html>

@@ -2,7 +2,10 @@
 // Aucune dépendance à l'écran ni au stockage : utilisable dans l'app et dans les tests.
 // Les heures sont des minutes depuis minuit du jour de travail : 1h du matin après le shift vaut 1500.
 const Moteur=(()=>{
-const JOUR=1440,MARCHE_MAX=.85,VOITURE_MAX=1.1,PARKING=10,ATTENTE_MAX=20
+const JOUR=1440,PARKING=10,ATTENTE_MAX=20,
+ MARCHE_MAX=18,LOIN_VOITURE=22, // minutes à pied au plus : un trajet, puis l'éloignement de la voiture
+ CHARGE=1.2,VILLE=1.4,DEPART=2,  // hypothèses : marche avec le bac, circulation et feux, reprise de la voiture
+ SANS_LIMITE=99
 const hm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(Math.round(m)%60).padStart(2,'0')
 const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3))
 const sansAccent=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
@@ -40,49 +43,92 @@ function creneau(p,t){
  return null
 }
 
-// ---- Trajets (estimations à vol d'oiseau, faute de vraies durées) ----
+// ---- Trajets ----
+// Durées réelles sur le réseau de rues (trajets.js) entre les lieux connus. Une position libre (GPS, voiture)
+// est rattachée aux lieux connus voisins ; à défaut seulement, estimation à vol d'oiseau.
+let T=null,rang=new Map(),coords=[],generation=0
+const L=Symbol('lieu')
+const cle=xy=>xy[0]+','+xy[1]
+function charger(t){
+ T=t;coords=Object.values(t.noeuds);rang=new Map();generation++
+ coords.forEach((xy,i)=>{if(!rang.has(cle(xy)))rang.set(cle(xy),i)})
+}
 const dist=(a,b)=>a&&b?Math.hypot((a[0]-b[0])*111.2,(a[1]-b[1])*70.6):null
-const aPied=k=>k<.03?0:Math.max(2,Math.ceil(k*19))
-const enVoiture=k=>Math.ceil(5+Math.min(k,5)*3+Math.max(0,Math.min(k-5,15))*1.45+Math.max(0,k-20)*.77)
-function trajet(xy,voiture,cible){
- const k=dist(xy,cible)
- if(k===null)return {minutes:14,mode:'inconnu',km:null,parking:0,voiture:cible||voiture}
- const v=voiture&&dist(xy,voiture)<=3?voiture:xy
- const retour=aPied(dist(xy,v)),route=dist(v,cible)
- const auto=retour+enVoiture(route)+PARKING
- if(k<=MARCHE_MAX&&route<=VOITURE_MAX&&aPied(k)<=auto+4)return {minutes:aPied(k),mode:'pied',km:k,parking:0,voiture:v}
- return {minutes:auto,mode:'voiture',km:route,parking:PARKING,retour,voiture:cible}
+const volPied=k=>k*1.3*12,volAuto=k=>1+Math.min(k,5)*1.9+Math.max(0,k-5)*1.05
+// Rattachement d'une position : son lieu connu, ou ses voisins avec le temps pour les rejoindre.
+function lieu(xy){
+ let l=xy[L];if(l&&l.g===generation)return l
+ const n=rang.get(cle(xy))??-1
+ l={n,g:generation,pres:null}
+ if(n<0&&T){
+  const p=coords.map((c,i)=>[i,dist(xy,c)]).sort((a,b)=>a[1]-b[1])
+  l.pres=p.filter(([,k],i)=>i<4&&k<.6)
+ }
+ Object.defineProperty(xy,L,{value:l,configurable:true,enumerable:false});return l
+}
+function brut(a,b,m,vol,fois){
+ const x=lieu(a),y=lieu(b)
+ if(x.n>=0&&y.n>=0)return T[m][x.n][y.n]*fois
+ const k=dist(a,b)
+ if(k<.15||!T)return vol(k)
+ let mieux=Infinity
+ for(const [i,ki] of x.n>=0?[[x.n,0]]:x.pres)for(const [j,kj] of y.n>=0?[[y.n,0]]:y.pres)mieux=Math.min(mieux,vol(ki)-vol(0)+T[m][i][j]*fois+vol(kj)-vol(0))
+ // Jamais plus rapide que la ligne droite, jamais un détour absurde faute de voisin.
+ return mieux===Infinity?vol(k):Math.max(k*(m==='pied'?12:.6),mieux)
+}
+const pied=(a,b)=>{if(!a||!b||a===b)return 0;const m=brut(a,b,'pied',volPied,.1)*CHARGE;return m<.3?0:Math.max(1,Math.ceil(m))}
+const auto=(a,b)=>!a||!b||a===b?0:Math.ceil(DEPART+brut(a,b,'auto',volAuto,.1)*VILLE)
+const kmAuto=(a,b)=>{const x=lieu(a),y=lieu(b);return x.n>=0&&y.n>=0&&T.km?T.km[x.n][y.n]/10:dist(a,b)*1.35}
+const reel=(a,b)=>!!(T&&a&&b&&(lieu(a).n>=0||lieu(a).pres?.length)&&(lieu(b).n>=0||lieu(b).pres?.length))
+// Aller jusqu'à une cible. voiture : où elle est garée (null = avec toi). place : secteur de stationnement conseillé.
+// panier : la cible en demande un et il n'y en a plus en main → passage par la voiture.
+function trajet(xy,voiture,cible,{place=null,panier=false}={}){
+ if(!xy||!cible)return {minutes:14,mode:'inconnu',km:null,parking:0,retour:0,voiture:cible||voiture,materiel:false}
+ const v=voiture||xy,direct=pied(xy,cible),retour=pied(xy,v),loin=pied(v,cible)
+ const marche=panier&&voiture?retour+loin:direct
+ // Se garer dans le secteur conseillé s'il est assez près, sinon devant.
+ const ici=place&&pied(place,cible)<=8?place:cible,fin=pied(ici,cible)
+ const route=retour+auto(v,ici)+PARKING+fin
+ // À pied : on compte aussi ce que cela ajoute au retour vers la voiture.
+ if(marche<=MARCHE_MAX+(panier?6:0)&&loin<=LOIN_VOITURE&&marche+Math.max(0,loin-retour)*.6<=route+3)
+  return {minutes:marche,mode:'pied',km:marche/CHARGE/12,parking:0,retour:panier&&voiture?retour:0,voiture:v,materiel:!!(panier&&voiture)}
+ return {minutes:route,mode:'voiture',km:kmAuto(v,ici),parking:PARKING,retour,marche:fin,voiture:ici,materiel:panier}
 }
 
 // ---- Simulation d'un ordre de passage ----
-// S : {depart, xy, voiture, finMax, sansPanier, points:[{id,xy,plages,duree,pasAvant,rangMin,panier}], regles:{dernier,avant}}
+// enMain : paniers portés maintenant ; portes : nombre emporté à chaque passage à la voiture (sans limite par défaut).
+// S : {depart, xy, voiture, finMax, sansPanier, enMain, portes, points:[{id,xy,place,plages,duree,pasAvant,rangMin,panier}], regles:{dernier,avant}}
 function simuler(S,ordre){
  const par=S.index||(S.index=new Map(S.points.map(p=>[p.id,p])))
- let t=S.depart,xy=S.xy,v=S.voiture,cout=0
- const r={etapes:[],manques:[],attente:0,trajet:0,marche:0,parkings:0,km:0,fin:t}
+ const plein=S.portes||SANS_LIMITE
+ let t=S.depart,xy=S.xy,v=S.voiture,main=S.enMain??plein,cout=0
+ const r={etapes:[],manques:[],attente:0,trajet:0,marche:0,parkings:0,recharges:0,km:0,fin:t}
  const rang=new Map()
  for(const id of ordre){
   const p=par.get(id)
   if(!p)continue
-  const j=trajet(xy,v,p.xy),arrivee=t+j.minutes,c=creneau(p,arrivee)
+  const besoin=p.panier&&!S.sansPanier,j=trajet(xy,v,p.xy,{place:p.place,panier:besoin&&main<1}),arrivee=t+j.minutes,c=creneau(p,arrivee)
   if(!c||(S.finMax&&c.m+p.duree>S.finMax)){r.manques.push(id);continue}
   const n=r.etapes.length,marge=c.fin-c.m-p.duree
-  r.etapes.push({id,trajet:j.minutes,mode:j.mode,km:j.km,parking:j.parking,arrivee,passage:c.m,attente:c.attente,ferme:c.fin,marge,fin:c.m+p.duree})
+  r.etapes.push({id,trajet:j.minutes,mode:j.mode,km:j.km,parking:j.parking,retour:j.retour,materiel:j.materiel,arrivee,passage:c.m,attente:c.attente,ferme:c.fin,marge,fin:c.m+p.duree})
   rang.set(id,n)
   r.attente+=c.attente;r.trajet+=j.minutes;r.km+=j.km||0
   if(j.mode==='pied')r.marche+=j.minutes
   if(j.parking)r.parkings++
+  if(j.materiel){r.recharges++;cout+=3}
+  if(j.mode==='voiture'||j.materiel)main=plein
+  if(besoin&&main<SANS_LIMITE)main=Math.max(0,main-1)
   if(marge<15)cout+=(15-marge)*.5
   if(p.rangMin&&n<p.rangMin)cout+=150*(p.rangMin-n)
   if(S.sansPanier&&p.panier&&n<4)cout+=30*(4-n)
   if(n===0&&c.attente>ATTENTE_MAX)cout+=60
   t=c.m+p.duree;xy=p.xy||xy;v=j.voiture
  }
- r.fin=t
+ r.fin=t;r.voiture=v;r.retourVoiture=pied(xy,v)
  const faits=r.etapes.length
  for(const id of S.regles?.dernier||[])if(rang.has(id))cout+=80*(faits-1-rang.get(id)>0?1:0)+(faits-1-rang.get(id))*4
  for(const [a,b] of S.regles?.avant||[])if(rang.has(a)&&rang.has(b)&&rang.get(a)>rang.get(b))cout+=300
- r.cout=cout+r.manques.length*600+(t-S.depart)+r.attente*.3+r.trajet*.7+r.parkings*5
+ r.cout=cout+r.manques.length*600+(t-S.depart)+r.attente*.3+(r.trajet+r.retourVoiture)*.7+r.parkings*5
  return r
 }
 
@@ -93,17 +139,17 @@ function optimiser(S,{initial=[],fixe=[],essais=45000}={}){
  let n=0,g=7
  const hasard=()=>(g=(g*1103515245+12345)%2147483648)/2147483648
  const note=o=>{n++;return simuler(S,[...tete,...o]).cout}
- const base=simuler(S,tete),ou=base.etapes.length?S.points.find(p=>p.id===base.etapes.at(-1).id).xy:S.xy
+ const base=simuler(S,tete),ou=base.etapes.length?S.points.find(p=>p.id===base.etapes.at(-1).id).xy:S.xy,ov=base.voiture||null
  const connus=initial.filter(id=>reste.some(p=>p.id===id))
  const pool=[]
  const garder=o=>pool.push({o,cout:note(o)})
  garder([...connus,...reste.map(p=>p.id).filter(id=>!connus.includes(id))])
  function construire(urgence,attente,bruit){
-  const libres=[...reste],o=[];let t=base.fin,xy=ou,v=S.voiture
+  const libres=[...reste],o=[];let t=base.fin,xy=ou,v=ov
   while(libres.length){
    let choix=null
    for(const p of libres){
-    const j=trajet(xy,v,p.xy),c=creneau(p,t+j.minutes)
+    const j=trajet(xy,v,p.xy,{place:p.place}),c=creneau(p,t+j.minutes)
     const s=c?j.minutes+c.attente*attente+urgence*Math.min(300,c.fin-c.m)+hasard()*bruit:9999
     if(!choix||s<choix.s)choix={s,p,j,c}
    }
@@ -154,14 +200,16 @@ function optimiser(S,{initial=[],fixe=[],essais=45000}={}){
 }
 
 // ---- Stratégies comparables, données à l'IA avec leurs résultats calculés ----
-function strategies(S,courant=[]){
+// Durée totale en reprenant la voiture, retour à pied et stationnement compris.
+function enVoiture(xy,voiture,cible,place){const v=voiture||xy,ici=place&&pied(place,cible)<=8?place:cible;return pied(xy,v)+auto(v,ici)+PARKING+pied(ici,cible)}
+function strategies(S,courant=[],{bref=false}={}){
  const liste=[['parcours actuel',courant]]
  liste.push(['optimum calculé',optimiser(S,{initial:courant,essais:20000})])
  const sim=simuler(S,liste[1][1])
- const proches=S.points.map(p=>({p,j:trajet(S.xy,S.voiture,p.xy)})).filter(x=>x.j.mode==='pied'&&creneau(x.p,S.depart+x.j.minutes)?.attente<=5&&!x.p.rangMin).sort((a,b)=>a.j.minutes-b.j.minutes)
+ if(!bref){const proches=S.points.map(p=>({p,j:trajet(S.xy,S.voiture,p.xy,{place:p.place})})).filter(x=>x.j.mode==='pied'&&creneau(x.p,S.depart+x.j.minutes)?.attente<=5&&!x.p.rangMin).sort((a,b)=>a.j.minutes-b.j.minutes)
  if(proches.length>1)liste.push(['finir la zone à pied',optimiser(S,{fixe:proches.slice(0,6).map(x=>x.p.id),initial:courant,essais:12000})])
- const presses=S.points.map(p=>({p,c:creneau(p,S.depart+trajet(S.xy,S.voiture,p.xy).minutes)})).filter(x=>x.c&&x.c.attente<=5&&x.c.fin-S.depart<100&&!x.p.rangMin).sort((a,b)=>a.c.fin-b.c.fin)
- if(presses.length)liste.push(['fermetures proches d’abord',optimiser(S,{fixe:[presses[0].p.id],initial:courant,essais:12000})])
+ const presses=S.points.map(p=>({p,c:creneau(p,S.depart+trajet(S.xy,S.voiture,p.xy,{place:p.place}).minutes)})).filter(x=>x.c&&x.c.attente<=5&&x.c.fin-S.depart<100&&!x.p.rangMin).sort((a,b)=>a.c.fin-b.c.fin)
+ if(presses.length)liste.push(['fermetures proches d’abord',optimiser(S,{fixe:[presses[0].p.id],initial:courant,essais:12000})])}
  const vus=new Set()
  if(liste[0][1].join()===liste[1][1].join())liste[0][0]='parcours actuel, déjà l’optimum calculé'
  return liste.map(([nom,ordre])=>({nom,ordre,sim:nom==='optimum calculé'?sim:simuler(S,ordre)})).filter(x=>{const k=x.ordre.join();if(!x.ordre.length||vus.has(k))return false;vus.add(k);return true})
@@ -210,6 +258,7 @@ function verifier(S,prop,reference,{premier=null}={}){
  if(gagnes<=0&&sim.trajet+sim.attente>ref.trajet+ref.attente+25)return non('trajets et attente plus longs de '+(sim.trajet+sim.attente-ref.trajet-ref.attente)+' min')
  return {ok:true,ordre,sim,ref,reports,demain,identique:ordre.join()===reference.join()}
 }
-return {JOUR,ATTENTE_MAX,hm,mins,plages,decrire,creneau,dist,aPied,enVoiture,trajet,simuler,optimiser,strategies,verifier}
+return {JOUR,ATTENTE_MAX,SANS_LIMITE,hm,mins,plages,decrire,creneau,charger,dist,pied,auto,enVoiture,reel,trajet,simuler,optimiser,strategies,verifier}
 })()
+if(typeof TRAJETS!=='undefined')Moteur.charger(TRAJETS)
 if(typeof module!=='undefined')module.exports=Moteur

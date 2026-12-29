@@ -16,8 +16,8 @@ const point=id=>pts.find(p=>p.id===id),list=()=>pts.filter(p=>p.day===day).sort(
  return r.result.map(c=>c.p)
 }
 function ordered(){
- const r=plan(),all=list()
- return [...new Set([...(r?r.result.map(c=>c.p):pending()),...all.filter(p=>p.status==='À faire'),...all])]
+ const r=plan(),all=list(),o=liveDay()?[]:(session(day).ordre||[]).map(point).filter(p=>p?.day===day&&p.status==='À faire')
+ return [...new Set([...(r?r.result.map(c=>c.p):o.length?o:pending()),...all.filter(p=>p.status==='À faire'),...all])]
 }
 function deferred(p){return p.status==='À faire'&&p.fixed===true&&(p.day!==shiftDay||minute(p.time)>maintenant())}
 function available(p){return p.status==='À faire'&&!deferred(p)}
@@ -29,7 +29,7 @@ function waitingView(){
  return '<section class="card pad home"><h2>Prochain arrêt à '+hm(c.m)+'</h2><p class="thin">'+esc(c.p.name)+'. Rien d’autre n’est ouvert d’ici là.</p><button class="wide" onclick="go(day,3)">Voir la liste</button></section>'
 }
 function toast(msg,annuler){$('toast').innerHTML=esc(msg)+(annuler?'<button onclick="annulerDernier('+annuler+')">Annuler</button>':'');clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',annuler?7000:3500)}
-function save(){try{localStorage.setItem(key,JSON.stringify(db));copier();programmerCopie()}catch{alert('Stockage indisponible. Copie ton récap avant de fermer.')}}
+function save(){try{localStorage.setItem(key,JSON.stringify(db));copier();programmerCopie();programmerJours()}catch{alert('Stockage indisponible. Copie ton récap avant de fermer.')}}
 function log(p,text,from=day){db.logs.push({id:p?.id,name:p?.name,from,to:p?.day??from,time:clock(),text,at:Date.now()})}
 function patch(p,change,reason){let before=p.day,fields={day:'Jour',time:'Passage',addr:'Adresse',name:'Nom',note:'Note',hours:'Ouverture',status:'Statut',park:'Parking',facing:'Full facing'},diff=[]
 for(let k in change)if(change[k]!==p[k]){let fmt=v=>k==='day'?days[v]:k==='park'?parks[v]||'Aucun':v||'—';diff.push(fields[k]+' · '+fmt(p[k])+' → '+fmt(change[k]))}
@@ -86,7 +86,10 @@ modal.addEventListener('touchend',e=>{if(dragY!==null&&e.changedTouches[0].clien
 modal.addEventListener('click',e=>{if(e.target===modal&&e.clientY<modal.getBoundingClientRect().top)modal.close()})
 function parking(k){show('Stationnement','<h3 class="thin">'+parks[k]+'</h3><p class="thin">'+(k==='P'?'Prévois plus de 30 min pour cette boucle. Vérifie la gratuité de la voirie sur le panneau, évite les places limitées à 30 min.':k==='U'?'Vérifie l’accès au campus avant le détour.':'Secteur conseillé. Cherche une place Shop & Drive signalée, 30 min gratuites. En voirie payante classique, privilégie 12h30–13h30 ou après 18h. Vérifie le panneau sur place.')+'</p>'+links(parks[k]))}
 function park(k){return k?'<button class="park" onclick="parking(\''+k+'\')"><b>P</b>'+parks[k]+I('chev')+'</button>':''}
+// Mention gardée telle quelle : le rattrapage F2F n'est pas décidé, donc jamais compté comme une mission.
+const f2fDoute=p=>!p.f2f&&!!seed.find(q=>q.id===p.id&&q.addr===p.addr)?.f2fDoute
 function posters(p){
+ if(f2fDoute(p))return '<div class="posters doute"><strong>F2F noir</strong><span>Rattrapage à confirmer</span></div>'
  return p.f2f?'<div class="posters"><strong>F2F</strong><span>Affiches à poser aux toilettes</span></div>':''
 }
 let shiftDay=db.activeDay??day
@@ -99,8 +102,8 @@ function locating(){return liveDay()&&gpsMsg==='Position en cours…'&&!fresh()&
 function suggestion(){
  const tasks=list().filter(x=>x.status==='À faire'&&x.time&&!x.noSlot)
  if(!tasks.length)return ''
- const first=mins(tasks[0].time)
- const finish=Moteur.simuler({...situation(day,tasks),depart:first},tasks.map(p=>p.id)).fin
+ const s=session(day),h=Object.values(s.prevu||{});if(!h.length)return ''
+ const first=Math.min(...h),finish=s.finPrevue
  return '<div class="advice">Premier arrêt conseillé à <b>'+hm(first).replace(':','h')+'</b> · Fin estimée vers <b>'+hm(Math.ceil(finish/15)*15).replace(':','h')+'</b></div>'
 }
 // Repair only recorded field actions from this tour, never infer visits from the plan.
@@ -166,7 +169,7 @@ function cloreHeure(v){
 function endShift(){show('Terminer le shift ?','<p class="thin">Le chrono s’arrêtera et ton récap restera disponible. Tu pourras reprendre ce shift.</p><button class="wide primary" onclick="shift(\'end\')">Terminer maintenant</button><button class="wide" onclick="modal.close()">Annuler</button>')}
 function pickDay(){show('Choisir la tournée',days.slice(0,3).map((d,i)=>'<button class="wide" onclick="shiftDay='+i+';modal.close();go('+i+',0)">'+d+' décembre</button>').join(''))}
 function forecasts(){return liveDay()?plan()?.calc||{}:{}}
-function eta(p){if(!liveDay())return p.fixed?'Dès '+p.time:'';return '<span data-eta="'+p.id+'">'+p.time+'</span>'}
+function eta(p){if(!liveDay()){const s=session(p.day),m=s.state?null:s.prevu?.[p.id];return m!=null?'vers '+hm(m):s.impossibles?.includes(p.id)&&!s.state?'pas de créneau ce jour':p.fixed?'Dès '+p.time:''}return '<span data-eta="'+p.id+'">'+p.time+'</span>'}
 let lastMinute=clock()
 function tick(){
  if(clock()!==lastMinute&&!modal.open&&!swipe){
@@ -198,11 +201,17 @@ function conclure(id,state,memo='',{reste=[]}={}){
  if(!p||p.status!=='À faire')return false
  const cross=p.day!==d,prevu=(s.ordre||[])[0],hors=s.state==='on'&&prevu!=null&&prevu!==id
  const xy=(d===shiftDay&&fresh())||geo(point(s.anchor)||{})||null
- s.avant={id,anchor:s.anchor,voiture:s.voiture,ordre:s.ordre?.slice(),later:Object.fromEntries(pts.filter(q=>q.later>0).map(q=>[q.id,q.later])),avance:p.avance}
+ s.avant={id,anchor:s.anchor,voiture:s.voiture,voitureSure:s.voitureSure,voitureDoute:s.voitureDoute,enMain:s.enMain,ordre:s.ordre?.slice(),later:Object.fromEntries(pts.filter(q=>q.later>0).map(q=>[q.id,q.later])),avance:p.avance}
  if(cross){p.plannedDay=p.day;p.day=d}
  for(const o of pts)if(o.day===d&&o.later>0)o.later--
- const j=Moteur.trajet(xy,voitureProche(s.voiture,xy),geo(p));if(j.mode!=='inconnu'&&j.voiture)s.voiture=j.voiture
- delete s.enRoute;delete s.repere;delete p.avance;delete p.motif
+ const place=TR.noeuds['P:'+p.park]||null,plein=s.portes||Moteur.SANS_LIMITE,panier=p.facing!=='Non'&&!s.sansPanier,main=s.enMain??plein
+ const j=Moteur.trajet(xy,voitureConnue(s,xy),geo(p),{place,panier:panier&&main<1})
+ // Une place confirmée n'est jamais remplacée par une supposition : l'app pose la question, sauf si tu es parti en voiture vers ce point.
+ if(j.mode==='voiture'&&s.voitureSure&&!(s.enVoiture&&s.enRoute===id))s.voitureDoute={id}
+ else if(j.mode==='voiture'){s.voitureAvant=s.voiture;s.voiture=j.voiture;s.voitureSure=false;delete s.voitureDoute}
+ else if(j.mode==='pied'&&!s.voiture&&j.voiture)s.voiture=j.voiture
+ if(panier&&state!=='Fermé'){const n=(j.mode==='voiture'||j.materiel?plein:main)-1;if(s.portes)s.enMain=Math.max(0,n);else delete s.enMain}
+ delete s.enRoute;delete s.enVoiture;delete s.repere;delete p.avance;delete p.motif
  s.ordre=(s.ordre||[]).filter(x=>x!==id);s.pin=s.ordre[0];s.anchor=id;fix=null;lastWatch=0;routeCache=null
  p.status=state
  if(reste.length)p.reste=reste
@@ -220,7 +229,7 @@ function annulerDernier(id){
  const s=session(),v=s.avant,p=point(id)
  if(!v||v.id!==id||p.status==='À faire')return toast('Annulation impossible · utilise la liste')
  remettre(p,'Annulation')
- s.anchor=v.anchor;s.voiture=v.voiture;s.ordre=v.ordre;if(v.avance)p.avance=true
+ s.anchor=v.anchor;for(const k of ['voiture','voitureSure','voitureDoute','enMain'])if(v[k]===undefined)delete s[k];else s[k]=v[k];s.ordre=v.ordre;if(v.avance)p.avance=true
  for(const [k,n] of Object.entries(v.later))point(+k).later=n
  delete s.avant;save();finish(p.name+' · remis à faire');evenement('VALIDATION')
 }
@@ -274,7 +283,8 @@ function reporterJour(id,d){
  patch(p,{day:d,time:hm(v.m)},'Report automatique')
  Object.assign(db.logs.at(-1),{moved:true,targetTime:hm(v.m),memo:MOTIFS[motif]||''})
  save();if(de===shiftDay){recalculer('Suite recalculée après un report à '+nomJour(d),{fort:true});evenement('REPLANIF_DEMAIN',{id,motif})}
- finish(p.name+' · '+nomJour(d)+' vers '+hm(v.m)+(v.incertain?' · horaires à confirmer':''))
+ joursAJour();const m=session(d).prevu?.[id]??v.m
+ finish(p.name+' · '+nomJour(d)+' vers '+hm(m)+(v.incertain?' · horaires à confirmer':''))
 }
 function oublierArret(id){const s=session();if(s.enRoute===id)delete s.enRoute;if(s.pin===id)delete s.pin;delete s.repere}
 function reschedule(id,from=''){
@@ -358,8 +368,21 @@ function home(a,p,n){
  let action=pause||ended?'Reprendre le shift':'Démarrer le shift'
  html='<div class="pad intro"><h2>'+title+'</h2><p class="thin">'+(pause?'Le chrono est arrêté. ':ended&&s.begin?'Temps travaillé · '+duration(s)+' · ':'')+pending().length+' arrêt(s) à faire</p>'+(!running&&(!ended||p||waiting().length)?'<button class="wide primary" onclick="shift(\'on\')">'+action+'</button>':'')+(ended||running?'<button class="wide" onclick="go(day,2)">Voir le récap</button>':'')+(!running&&!pause?'<button class="flat wide" onclick="pickDay()">Changer de journée</button>':'')+'</div>'
  }
- $('view').innerHTML='<div class="home">'+top+(running&&p?bandeauProche():'')+bandeauVersion()+'<section class="card">'+html+'</section>'+ '<div class="footOps">'+(running?'<button class="flat" onclick="maSituation()">Voiture · matériel · fin</button>':'')+(running||pause?'<button class="flat" onclick="endShift()">Terminer le shift</button>':'')+'</div><small class="locState">'+(running?sourceLabel():'')+'</small>'+'</div>'
+ $('view').innerHTML='<div class="home">'+top+(running?questionVoiture():'')+(running&&p?bandeauProche():'')+bandeauVersion()+'<section class="card'+(running&&p?' arret':'')+'">'+html+'</section>'+ '<div class="footOps">'+(running?'<button class="flat" onclick="maSituation()">Voiture · matériel · fin</button>':'')+(running||pause?'<button class="flat" onclick="endShift()">Terminer le shift</button>':'')+'</div><small class="locState">'+(running?sourceLabel():'')+'</small>'+'</div>'
 }
+// Une seule touche pour lever le doute ; sans réponse, la place confirmée reste.
+function questionVoiture(){
+ const d=session().voitureDoute,p=d&&point(d.id);if(!p)return ''
+ return '<div class="question" role="group" aria-label="Où est la voiture ?"><span>Voiture déplacée vers '+esc(p.name)+' ?</span><button class="primary" onclick="voitureIci(true)">Oui</button><button onclick="voitureIci(false)">Non</button></div>'
+}
+function voitureIci(oui){
+ const s=session(),p=point(s.voitureDoute?.id);delete s.voitureDoute
+ if(oui&&p){s.voitureAvant=s.voiture;s.voiture=fresh()&&dist(fresh(),geo(p))<.4?fresh():geo(p);s.voitureSure=true;s.voitureA=clock();save();recalculer('Recalculé depuis la voiture',{fort:true});evenement('VOITURE')}
+ save();routeCache=null;render();toast(oui?'Voiture enregistrée ici':'Place de la voiture gardée')
+}
+function reprendreVoiture(){const s=session();s.voitureAvant=s.voiture;delete s.voiture;delete s.voitureDoute;s.voitureSure=false;delete s.enMain;save();recalculer('Voiture reprise',{fort:true});evenement('VOITURE');finish('Voiture reprise · suite recalculée')}
+// Le matériel est dans la voiture : le prochain arrêt avec panier passe par elle.
+function allerMateriel(){session().enMain=0;save();recalculer('Passage par la voiture pour les paniers',{fort:true});evenement('MATERIEL');finish('Passage par la voiture ajouté avant le prochain panier')}
 let proches=[],prochesCle=''
 function bandeauProche(){
  const k=clock()+(session().ordre||[]).join()
@@ -383,13 +406,16 @@ function avancer(oui){
  evenement('ANTICIPE',{ids:l.map(p=>p.id)});finish(l.length>1?l.length+' arrêts ajoutés à la suite':l[0].name+' ajouté à la suite')
 }
 function maSituation(){
- const s=session(),xy=fresh(),min=s.voiture&&xy?Moteur.aPied(dist(s.voiture,xy)):null,b=boucle()
+ const s=session(),xy=fresh(),v=voitureConnue(s,xy),min=v&&xy?Moteur.pied(xy,v):null,b=boucle()
  const o=(icon,t,sub,a)=>'<button class="sheetOption" onclick="'+a+'"><span>'+I(icon)+'</span><span><b>'+t+'</b><small>'+sub+'</small></span>'+I('chev')+'</button>'
- show('Ma situation','<div class="sheetChoices">'+(voitureProche(s.voiture,xy)?'<a class="sheetOption" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination='+s.voiture.join(',')+'"><span>'+I('gps')+'</span><span><b>Retour à la voiture</b><small>'+(min!=null?'≈ '+min+' min à pied · ':'')+'le prochain arrêt ne change pas</small></span>'+I('chev')+'</a>':'')
+ show('Ma situation','<div class="sheetChoices">'+(v?'<a class="sheetOption" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination='+s.voiture.join(',')+'"><span>'+I('gps')+'</span><span><b>Retour à la voiture</b><small>'+(s.voitureSure?'Place confirmée'+(s.voitureA?' à '+s.voitureA:''):'Place supposée')+(min!=null?' · ≈ '+min+' min à pied':'')+'</small></span>'+I('chev')+'</a>':'')
  +o('pin','Je suis garé ici',xy?'Enregistrer cette position':'Position GPS nécessaire',xy?'gareIci()':'toast(\'Position GPS indisponible\')')
+ +(v?o('gps','Je reprends la voiture','Elle est avec moi, jusqu’au prochain stationnement','reprendreVoiture()'):'')
+ +(v&&!s.sansPanier&&s.enMain!==0?o('plus','Passer chercher des paniers','Dans la voiture, avant le prochain arrêt qui en demande','allerMateriel()'):'')
+ +(s.enMain===0?o('ok','J’ai repris des paniers dans la voiture','Plus de détour à prévoir','paniers(true)'):'')
  +(s.sansPanier?o('ok','J’ai repris des paniers','Les arrêts avec panier redeviennent normaux','paniers(true)'):o('close','Je n’ai plus de paniers','Les arrêts sans panier passent d’abord','paniers(false)'))
  +'</div>'+(b.length?'<p class="supplies">'+(b.length>1?'Prochaine boucle à pied, '+b.length+' arrêts : ':'Prochain arrêt : ')+materiel(b)+'</p>':'')
- +'<form id="finForm"><label>Heure maximale de fin<input name="fin" type="time" value="'+(s.finMax?hm(s.finMax):'')+'"></label><button class="wide">Appliquer</button></form>')
+ +'<label>Paniers portés à la fois<select onchange="session().portes=+this.value;delete session().enMain;save();recalculer(\'Matériel mis à jour\',{fort:true});toast(\'Enregistré\')">'+[0,1,2,3,4,5,6,8,10].map(n=>'<option value="'+n+'" '+(n===(s.portes||0)?'selected':'')+'>'+(n||'Sans limite')+'</option>').join('')+'</select></label><form id="finForm"><label>Heure maximale de fin<input name="fin" type="time" value="'+(s.finMax?hm(s.finMax):'')+'"></label><button class="wide">Appliquer</button></form>')
  $('finForm').onsubmit=e=>{
   e.preventDefault();const v=e.target.fin.value
   if(v&&minute(v)<=maintenant()){const i=e.target.fin;i.setCustomValidity('Choisis une heure à venir.');i.oninput=()=>i.setCustomValidity('');i.reportValidity();return}
@@ -397,15 +423,20 @@ function maSituation(){
   const n=plan()?.missed.length||0;finish(v?(n?n+' point(s) ne tiennent pas avant '+v:'Tout tient avant '+v):'Heure de fin retirée')
  }
 }
-function gareIci(){session().voiture=fresh();save();recalculer('Recalculé depuis la voiture',{fort:true});evenement('VOITURE');finish('Voiture enregistrée')}
-function paniers(ok){session().sansPanier=!ok;save();recalculer(ok?'Paniers repris':'Arrêts sans panier d’abord',{fort:true});evenement('MATERIEL');finish(ok?'Paniers repris':'Arrêts sans panier placés d’abord')}
+function gareIci(){const s=session();s.voiture=fresh();s.voitureSure=true;s.voitureA=clock();delete s.voitureDoute;delete s.enMain;save();recalculer('Recalculé depuis la voiture',{fort:true});evenement('VOITURE');finish('Voiture enregistrée')}
+function paniers(ok){session().sansPanier=!ok;delete session().enMain;save();recalculer(ok?'Paniers repris':'Arrêts sans panier d’abord',{fort:true});evenement('MATERIEL');finish(ok?'Paniers repris':'Arrêts sans panier placés d’abord')}
 function brief(p){
  let el=document.createElement('div');el.innerHTML=detail(p)
  el.querySelector('.row').innerHTML='<b class="eyebrow">N° '+p.id+' · '+esc(p.hours)+(p.checkDay?' · À confirmer':'')+'</b><button class="light" onclick="fullPoint('+p.id+')">Détails</button>'
  el.querySelectorAll('.info').forEach((x,i)=>{if(i>0)x.remove()})
  el.querySelectorAll('.thin:not(.actions),.call').forEach(x=>x.remove())
  if(p.note||p.park)el.querySelector('.kit').insertAdjacentHTML('afterend','<button class="memo" onclick="fullPoint('+p.id+')">'+esc(p.note||'Stationnement · '+parks[p.park])+'</button>')
- return el.innerHTML
+ // Informations d'un côté, actions de l'autre : si la place manque, seules les informations défilent.
+ const infos=document.createElement('div'),cmd=document.createElement('div'),debut=el.querySelector('.actions');infos.className='infos';cmd.className='cmd'
+ while(debut&&debut.nextSibling)cmd.append(debut.nextSibling)
+ if(debut)cmd.prepend(debut)
+ infos.append(...el.childNodes)
+ return infos.outerHTML+cmd.outerHTML
 }
 function fullPoint(id){show('Fiche du point',detail(point(id))+historyFor(id))}
 function timesCard(){
@@ -510,6 +541,7 @@ function rememberNext(){
  const id=pending()[0]?.id
  if(s.pin!==id){s.pin=id;save()}
 }
+if(CONFIG.essai)document.querySelector('.brand').insertAdjacentHTML('beforeend','<span class="essai">TEST</span>')
 function render(){rememberNext();document.body.classList.toggle('screenHome',page===0);paint();tick();fitHome()}
 function paint(){
 $('nav').innerHTML=[['Accueil',0,'pin'],['Liste',3,'plan'],['Trajets',1,'track'],['Récap',2,'recap']].map(([t,i,k])=>'<button class="'+(page===i?'active':'')+'" onclick="go('+(day===3&&i!==3?0:day)+','+i+')">'+I(k)+t+'</button>').join('')
@@ -532,3 +564,4 @@ if(session().state==='on')lookup(shiftDay)
 render()
 installer()
 verifierCopies()
+programmerJours()

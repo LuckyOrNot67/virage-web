@@ -3,37 +3,11 @@
 // Aucun résultat d'IA n'est inventé : colonne « non mesuré » tant qu'aucune API n'est reliée.
 import { createRequire } from 'module'
 import { charger } from './ancien-moteur.mjs'
-const M = createRequire(import.meta.url)('../moteur.js')
-const { ancien, donnees: { liege, zones } } = charger()
-const J = ['lundi', 'mardi', 'mercredi'], fixes = { 49: '18:25', 22: '18:41', 2: '19:03' }
-const tous = liege.points.map(p => ({ ...p, status: 'À faire', ...(fixes[p.id] ? { day: 1, time: fixes[p.id], fixed: true } : {}) })).filter(p => p.day !== 3)
-const mardi = () => tous.filter(p => p.day === 1 && ![37, 38].includes(p.id)).map(p => ({ ...p }))
-const guil = [50.6241, 5.5667], centre = [50.6395, 5.5725], minute = t => { const m = M.mins(t); return m < 300 ? m + 1440 : m }
-const pt = (p, j) => ({ id: p.id, xy: zones[p.id], ...M.plages(p.hours, { jour: J[j], note: p.note, prevu: p.time }), duree: p.id === 1 ? 35 : p.id === 48 ? 20 : p.f2f ? 10 : 7, pasAvant: p.fixed ? minute(p.time) : 0, rangMin: p.later || 0, panier: p.facing !== 'Non' })
-const S = (points, h, xy, o = {}) => ({ depart: minute(h), xy, voiture: o.voiture || xy, finMax: o.finMax ? minute(o.finMax) : 0, sansPanier: o.sansPanier, regles: { dernier: [1], avant: [[42, 43]] }, points: points.map(p => pt(p, o.jour ?? 1)) })
-const sans = (l, ...ids) => l.filter(p => !ids.includes(p.id)), garder = (l, ...ids) => l.filter(p => ids.includes(p.id))
-const matin = [14, 13, 15, 11, 12, 10, 8, 9], replan = (l, id, o = {}) => l.map(p => p.id === id ? { ...p, later: 3, ...o } : p)
-const midi = () => sans(mardi(), ...matin)
-const cas = [
-  ['Validation avec 15 min d’avance', midi(), '11:15', centre],
-  ['30 min de retard', midi(), '12:35', centre],
-  ['Fermé sans information', sans(midi(), 25), '11:30', zones[25]],
-  ['Fermé jusqu’à une date', sans(midi(), 17), '11:30', zones[17]],
-  ['Établissements à deux créneaux, 14h10', midi(), '14:10', centre],
-  ['Replanifier automatiquement, sans motif', replan(midi(), 20), '12:05', zones[20], { report: 20 }],
-  ['Replanifier faute de place', replan(midi(), 19), '12:10', zones[19], { report: 19 }],
-  ['Retour à la voiture (à 900 m)', midi(), '13:00', [50.6365, 5.558], { voiture: zones[24] }],
-  ['Point de demain validé en avance', sans(midi(), 20), '12:20', zones[26]],
-  ['Plusieurs points proches', garder(mardi(), 17, 18, 19, 20, 21, 23, 24, 25, 27, 54), '11:40', centre],
-  ['Fermetures imminentes, 13h30', midi(), '13:30', centre],
-  ['Fin demandée à 19h', mardi(), '10:00', guil, { finMax: '19:00' }],
-  ['Plus de paniers à 14h30', midi(), '14:30', centre, { sansPanier: true }],
-  ['Cinéma en dernier', [...garder(mardi(), 28, 52, 29, 31, 45), { ...tous.find(p => p.id === 1), day: 1 }], '18:10', centre],
-  ['Journée entière, départ 9h', mardi(), '09:00', guil],
-  ['Journée entière, départ 11h', mardi(), '11:00', guil],
-  ['Perte de réseau (calcul local)', midi(), '12:00', centre],
-  ['Retour du réseau après 3 validations', sans(midi(), 20, 21, 19), '12:50', zones[19]],
-]
+const charge = createRequire(import.meta.url), M = charge('../moteur.js'), T = charge('../trajets.js')
+M.charger(T)
+const { ancien, donnees: { liege, zones: reperes } } = charger()
+// L'ancien moteur décide avec ses repères approximatifs ; les deux ordres sont évalués sur les vrais trajets.
+const { cas, S, mardi, tous, garder, guil } = charge('./cas.js')(M, T, liege, reperes)
 const lignes = [], hm = M.hm
 for (const [nom, l, h, xy, o = {}] of cas) {
   const s = S(l, h, xy, o), a = M.simuler(s, [...ancien({ points: l.map(p => ({ ...p })), jour: 1, heure: h, xy })])

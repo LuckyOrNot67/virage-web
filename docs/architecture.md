@@ -5,7 +5,9 @@ iPhone (GitHub Pages, public)                 Serveur privé (Cloudflare Workers
   app.js        écrans, actions                 /appareil   relie un appareil avec un code
   routing.js    GPS, situation, événements      /decision   prompt + modèle + contrôle de dépense
   moteur.js     calcul exact, vérification  <-> /copie      copie privée de la progression
+  trajets.js    durées réelles par les rues     /           version de test de l'app
   cerveau.js    événements, mémoire, IA         secrets : clé API, code d'accès
+  contexte.js   résumé envoyé à l'IA
   sauvegarde.js copies, restauration
   sw.js         lancement sans réseau
 ```
@@ -27,11 +29,27 @@ Changer un point de jour demande toujours l'accord de l'utilisateur.
 
 `moteur.js` ne dépend ni de l'écran ni du stockage. Heures en minutes, la nuit appartient à la journée commencée la veille (2h = 1560, bascule à 5h). Constructions variées puis retraits et réinsertions, résultat reproductible. Coût : points perdus d'abord, puis durée, trajet, attente, stationnements. L'ordre retenu est gardé dans `sessions[jour].ordre` et ne change que sur événement. Les règles propres à une tournée sont dans les données (`liege.regles`), pas dans le code.
 
-Limite principale : trajets à vol d'oiseau, sans rue, pont ni trafic.
+## Trajets
+
+`trajets.js` contient les durées et distances à pied et en voiture entre les 60 lieux de la tournée, par les vraies rues et les vrais ponts (OpenStreetMap, serveur public OSRM de FOSSGIS). Il est embarqué, donc disponible sans réseau. Pour le refaire : `node outils/adresses.mjs` puis `node outils/trajets.mjs`. Les coordonnées viennent des adresses officielles belges ; celles des points 5, 23 et 36 et des parkings sont approchées au secteur.
+
+- Position GPS : rattachée sur le téléphone aux lieux connus voisins, jamais envoyée.
+- Adresse ajoutée : ses durées sont demandées une fois puis gardées dans `virage-trajets`. Sans réseau, estimation à vol d'oiseau corrigée.
+- Hypothèses du moteur, à ajuster sur le terrain : marche ×1,2 avec le bac, voiture ×1,4 plus 2 min pour la circulation et les feux, 10 min par stationnement, 18 min de marche au plus. Pas de trafic en direct.
+- Un trajet en voiture compte la marche jusqu'à la voiture, la route, le stationnement et la marche finale.
+- Le serveur public demande une attribution, une requête par seconde au plus et un usage léger.
+
+## Voiture et matériel
+
+`voitureSure` indique une place confirmée par l'utilisateur. Elle n'est jamais effacée ni remplacée par une supposition ; en cas de doute, l'app pose une question à deux boutons. Une place supposée est oubliée au-delà de 1,2 km. `portes` (paniers portés à la fois, sans limite par défaut) et `enMain` ajoutent les repassages à la voiture.
+
+## Plusieurs journées
+
+Chaque journée garde son ordre, ses heures prévues et ses points impossibles. `cleJour()` résume tout ce qui influence une journée ; à chaque enregistrement, les journées dont ce résumé a changé sont recalculées, quelle que soit l'action.
 
 ## Données sur le téléphone
 
-Clé `virage-liege-20261228`, même format qu'avant, champs ajoutés seulement. Dans `sessions[jour]` : `ordre`, `voiture`, `finMax`, `sansPanier`, `enRoute`, `evts`, `decisions`, `version`. Dans la racine : `ia` (journal des appels). Autres clés : `virage-copie`, `virage-illisible`, `virage-avant-restauration`, `virage-archive-…`, `virage-serveur` (accès de l'appareil). IndexedDB `virage` : 60 dernières copies.
+Clé `virage-liege-20261228`, même format qu'avant, champs ajoutés seulement. Dans `sessions[jour]` : `ordre`, `voiture`, `finMax`, `sansPanier`, `enRoute`, `evts`, `decisions`, `version`, `voitureSure`, `voitureDoute`, `portes`, `enMain`, `prevu`, `impossibles`, `finPrevue`, `optCle`. Dans la racine : `ia` (journal des appels). Autres clés : `virage-copie`, `virage-illisible`, `virage-avant-restauration`, `virage-archive-…`, `virage-serveur` (accès de l'appareil), `virage-trajets` (durées des adresses ajoutées). IndexedDB `virage` : 60 dernières copies.
 
 ## Décisions
 
@@ -41,6 +59,7 @@ Clé `virage-liege-20261228`, même format qu'avant, champs ajoutés seulement. 
 | Serveur | Cloudflare Workers, un seul | Gratuit, pas de mise en pause, clés et stockage privé au même endroit. Supabase gratuit se met en pause après une semaine |
 | IA | Rôle décisionnel, ordre proposé | Demande du propriétaire ; le moteur garde le contrôle |
 | Abonnement Claude | Pas d'appel direct | Une routine démarre une session et ne renvoie qu'un lien, pas de réponse exploitable ; aperçu de recherche, limites quotidiennes |
+| Version de test | Servie par le même serveur, adresse et stockage séparés | La production ne peut pas être touchée ; aucun hébergement en plus |
 | Accès | Code saisi une fois par appareil | Pas de mot de passe à chaque ouverture. Changer le code déconnecte tous les appareils |
 
 ## Cible des données

@@ -70,7 +70,7 @@ Plusieurs créneaux par jour, jours fermés, congés, exceptions, fermeture apr�
 
 ## Voiture et boucles à pied
 
-Privilégier le gratuit et un seul stationnement pour des points à environ 5 minutes à pied. Limiter la marche selon la charge. Enregistrer position, durée maximale, temps restant et matériel. Actions : Je suis garé ici, Retour à la voiture, Je reprends la voiture, Récupérer du matériel. Ne jamais annoncer gratuit sans vérification.
+Privilégier le gratuit et un seul stationnement pour des points à environ 5 minutes à pied. Limiter la marche selon la charge. Enregistrer position, durée maximale, temps restant et matériel. Actions : Je suis garé ici, Retour à la voiture, Je reprends la voiture, Récupérer du matériel. Ne jamais annoncer gratuit sans vérification. Une place confirmée n'est jamais effacée parce que l'utilisateur est loin ; elle ne change que sur son action ou sa réponse.
 
 ## GPS
 
@@ -90,7 +90,7 @@ Tous les jours consultables. Ligne compacte : numéro d'origine (fixe, indépend
 
 Liège, sans Full Facing : 10, 12, 14, 17, 19, 20, 22, 23, 24, 26, 35, 49, 50, 52, 53. À confirmer : 54, 55. Le 51 en a un.
 
-**F2F** est une mission différente : affiches dans les toilettes. Les deux se combinent librement. Avertissement très visible sur l'accueil, la liste, la fiche, la validation et la préparation. Liège : 17, 18, 19, 23, 24, 50, 54, 55.
+**F2F** est une mission différente : affiches dans les toilettes. Les deux se combinent librement. Avertissement très visible sur l'accueil, la liste, la fiche, la validation et la préparation. Liège : 17, 18, 19, 23, 24, 50, 54, 55. Le n° 11 garde sa mention « F2F noir » et son Full Facing ; le rattrapage F2F reste à confirmer (décision du 29 décembre 2026).
 
 À terme, chaque mission se valide séparément et le bac d'une boucle est calculé (paniers, lots, F2F, affiches), uniquement avec des quantités certaines. Ne pas interpréter une colonne ambiguë.
 

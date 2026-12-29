@@ -17,13 +17,13 @@ async function egal(a, b) {
 
 export default {
   async fetch(req, env) {
-    const origine = req.headers.get('origin'), permise = [env.ORIGINE, 'http://localhost:8123'].includes(origine)
+    const origine = req.headers.get('origin'), permise = [env.ORIGINE, 'http://localhost:8123', new URL(req.url).origin].includes(origine)
     const h = { 'content-type': 'application/json', 'cache-control': 'no-store', vary: 'origin', ...(permise ? { 'access-control-allow-origin': origine, 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'GET, POST, PUT', 'access-control-max-age': '86400' } : {}) }
     const dire = (v, status = 200) => new Response(JSON.stringify(v), { status, headers: h })
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h })
     const chemin = new URL(req.url).pathname
     try {
-      if (chemin === '/') return dire({ virage: 'ok', pret: !!(env.ANTHROPIC_API_KEY && env.CODE_ACCES) })
+      if (chemin === '/etat') return dire({ virage: 'ok', pret: !!(env.ANTHROPIC_API_KEY && env.CODE_ACCES) })
       if (!env.CODE_ACCES || env.CODE_ACCES.length < 12) return dire({ erreur: 'CODE_ACCES absent ou trop court (12 caractères minimum)' }, 503)
       if (Number(req.headers.get('content-length')) > 1_500_000) return dire({ erreur: 'trop volumineux' }, 413)
       const m = env.MEMOIRE.get(env.MEMOIRE.idFromName('principal'))

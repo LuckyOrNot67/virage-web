@@ -4,14 +4,14 @@
 
 ## Bugs
 
-B1 à B13 corrigés et testés. Reste B14 : sur un très petit écran (320×568), l'accueil est réduit à 70 % quand tout s'affiche.
+B1 à B14 corrigés et testés. L'accueil ne rétrécit plus ; sur les plus petits écrans, les informations défilent au-dessus des boutons.
 
-À confirmer avec le propriétaire : le n° 11 porte la note « F2F noir » mais n'est pas dans la liste F2F.
+À confirmer : rattrapage F2F du n° 11, repères approchés des points 5, 23 et 36.
 
 ## Prochaines étapes
 
 1. Relier l'IA (compte API, Cloudflare), mesurer les 20 scénarios avec de vraies réponses, ajuster prompts et niveaux.
-2. Vrais temps de trajet à pied et en voiture, conservés par tournée.
+2. Régler les hypothèses de trajet (circulation, stationnement, bac) avec les durées constatées.
 3. Import des feuilles par photo.
 4. Horaires structurés avec source, date et fermetures annuelles.
 5. Correction des heures de shift, carte dans Trajets, validation séparée de chaque mission.

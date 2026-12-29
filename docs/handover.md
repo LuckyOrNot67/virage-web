@@ -7,7 +7,7 @@
 
 ## État
 
-Nouveau moteur, événements, replanification, sauvegardes et mode hors ligne développés et testés. Serveur prêt à déployer, jamais déployé. Aucun vrai modèle n'a encore répondu. `main` et la version en ligne sont inchangés.
+Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque journée, petits écrans, sauvegardes et mode hors ligne développés et testés. Version de test et page de comparaison prêtes, servies par le serveur dès qu'il sera déployé. Serveur jamais déployé. Aucun vrai modèle n'a encore répondu. `main` et la version en ligne sont inchangés.
 
 ## Décisions du propriétaire
 
@@ -15,14 +15,17 @@ Nouveau moteur, événements, replanification, sauvegardes et mode hors ligne d�
 - Priorité absolue : ce qui se passe après le démarrage du shift. L'heure de départ conseillée est secondaire.
 - Pas d'assistant de développement dans l'app.
 - Établissements et informations de tournée publics acceptés ; données personnelles privées.
+- N° 11 : garder « F2F noir » et le Full Facing, rattrapage F2F à confirmer.
+- Voiture confirmée : jamais effacée à cause de la distance.
+- Version de test indépendante de la production, puis connexion de l'API.
 - Aucune dépense ni publication sans son accord.
 
 ## À attendre de lui
 
-- Type d'abonnement Claude, puis compte API et Cloudflare (`serveur/README.md`).
+- Type d'abonnement Claude, clé API et jeton Cloudflare (`serveur/README.md`). Le jeton passe par le formulaire sécurisé de la session, jamais par la conversation.
+- Nombre de paniers portés à la fois.
 - Accord pour publier, hors shift.
-- Le « brief 3 » cité dans son dernier message n'a pas été reçu.
 
 ## Prochaine étape
 
-Relier l'IA, puis mesurer.
+Déployer le serveur, relier l'iPhone à la version de test, lancer la comparaison avec et sans IA, puis régler modèles et effort. La version de test démarre avec la tournée d'origine et le bilan du lundi : la progression du téléphone reste dans la version principale, qui n'a pas d'export.
