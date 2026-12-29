@@ -907,7 +907,10 @@ const liege={
   ]
  }
 }
-const source=JSON.parse(localStorage.getItem('virage-import')||'null')||liege,seed=source.points||[],parks=source.parks||{}
+// Règles propres à cette tournée : le moteur ne connaît aucun numéro.
+liege.regles={dernier:[1],avant:[[42,43]],durees:{1:35,48:20},pasEnPremier:{0:[35]}}
+const lireStock=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}}
+const source=lireStock('virage-import')||liege,seed=source.points||[],parks=source.parks||{}
 async function loadTrip(file){
  if(!file)return
  try{
@@ -918,15 +921,22 @@ async function loadTrip(file){
  ids.add(q.id)
  }
  if(Object.values(v.parks||{}).some(s=>/[<>"\\]/.test(String(s))))throw Error()
+ // La tournée en place est archivée avant d'être remplacée : aucune progression n'est effacée.
+ const avant=localStorage.getItem(key)
+ if(avant){
+  const nom='virage-archive-'+new Date().toISOString().slice(0,19)
+  localStorage.setItem(nom,JSON.stringify({import:lireStock('virage-import'),db:JSON.parse(avant)}))
+  if(localStorage.getItem(nom)===null)throw Error()
+ }
  localStorage.setItem('virage-import',JSON.stringify(v))
- localStorage.removeItem(key)
+ localStorage.removeItem(key);localStorage.removeItem('virage-copie')
  location.reload()
  }catch{alert('Import impossible. Vérifie le fichier de tournée Virage et le stockage local.')}
 }
 
 // Réinitialiser uniquement la fiche vide enregistrée avant la première importation.
 const previousKey='virage-liege-20261228'
-const previousTrip=JSON.parse(localStorage.getItem(previousKey)||'null')
+const previousTrip=lireStock(previousKey)
 if(previousTrip?.points?.length===0){
  previousTrip.points=seed
  localStorage.setItem(previousKey,JSON.stringify(previousTrip))

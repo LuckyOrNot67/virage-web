@@ -20,14 +20,23 @@ await new Promise(r => server.listen(0, r))
 const url = `http://localhost:${server.address().port}/virage-web/`
 const browser = await chromium.launch()
 
-async function open(time, { gps = true, saved } = {}) {
+async function open(time, { gps = true, saved, ia, xy = [50.6451, 5.5734] } = {}) {
   const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-BE', timezoneId: 'Europe/Brussels' })
   await c.route(/geoservices/, r => r.abort())
-  await c.addInitScript(gps => {
-    const pos = () => ({ coords: { latitude: 50.6451, longitude: 5.5734, accuracy: 10 }, timestamp: Date.now() })
+  await c.addInitScript(({ gps, xy }) => {
+    const pos = () => ({ coords: { latitude: xy[0], longitude: xy[1], accuracy: 10 }, timestamp: Date.now() })
     const watchPosition = (ok, ko) => { if (!gps) { setTimeout(() => ko({ code: 1 }), 50); return 0 } setTimeout(() => ok(pos()), 50); return setInterval(() => ok(pos()), 5000) }
     Object.defineProperty(navigator, 'geolocation', { value: { watchPosition, clearWatch: id => clearInterval(id) } })
-  }, gps)
+  }, { gps, xy })
+  if (ia) {
+    await c.addInitScript(() => localStorage.setItem('virage-serveur', JSON.stringify({ url: 'https://ia.test', jeton: 'x' })))
+    await c.route(/ia\.test/, async r => {
+      const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
+      if (r.request().method() !== 'POST') return r.fulfill({ headers: h, body: '{}' })
+      const q = r.request().postDataJSON(), decision = await ia(q)
+      return r.fulfill(decision ? { headers: h, json: { decision, mesure: { modele: 'simulé', cout: 0 } } } : { status: 500, headers: h, json: { erreur: 'panne' } }).catch(() => {})
+    })
+  }
   if (saved) await c.addInitScript(v => localStorage.setItem('virage-liege-20261228', v), saved)
   const p = await c.newPage()
   await p.clock.install({ time: new Date(time) })
@@ -77,38 +86,137 @@ await Promise.all([
   check('Après minuit, un bar ouvert jusqu’à 2h reste ouvert', async () => {
     const p = await open('2026-12-30T23:50:00+01:00'); await start(p); await p.clock.fastForward(35 * 60000)
     return p.evaluate(() => slot(point(42), mins(clock())).wait === 0)
-  }, 'B1'),
+  }),
   check('Un arrêt fermé jusqu’au soir ne reste pas prochain arrêt', async () => {
     const p = await open('2026-12-29T13:30:00+01:00'); await start(p)
-    await p.evaluate(() => { session().pin = 19; save(); routeCache = null; render() }); await p.clock.runFor(3600000)
+    await p.evaluate(() => { session().ordre = [19, ...session().ordre.filter(x => x !== 19)]; save(); routeCache = null; render() }); await p.clock.runFor(3600000)
     return p.evaluate(() => pending()[0].id !== 19)
-  }, 'B2'),
+  }),
   check('App laissée ouverte la nuit : elle passe au jour suivant', async () => {
     const p = await open('2026-12-28T23:30:00+01:00'); await p.clock.fastForward(9 * 3600000)
     return p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); render(); return shiftDay === 1 })
-  }, 'B3'),
+  }),
   check('Relance sans réseau', async () => {
-    const p = await open(T10); await p.context().setOffline(true); await p.reload(); return true
-  }, 'B4'),
+    const p = await open(T10); await p.evaluate(() => navigator.serviceWorker.ready); await p.context().setOffline(true); await p.reload(); await start(p); return (await p.innerText('#view')).includes('Valider')
+  }),
   check('Récap sans détail technique de replanification', async () => {
     const p = await open(T10); return p.evaluate(() => { go(0, 2); return !/Replanifié/.test($('report').innerText) })
-  }, 'B5'),
+  }),
   check('Horaire saisi avec un tiret simple (12h-14h) compris', async () => {
     const p = await open(T10); return p.evaluate(() => !slot({ id: 999, hours: '12h-14h', time: '12:00' }, 1200).end)
-  }, 'B6'),
+  }),
   check('Visite plus longue que le temps restant avant fermeture refusée', async () => {
     const p = await open(T10); return p.evaluate(() => !slot({ id: 999, f2f: true, hours: '12h–14h', time: '12:00' }, 835).end)
-  }, 'B7'),
+  }),
   check('Sauvegarde illisible : l’app s’ouvre quand même', async () => {
     const p = await open(T10, { saved: '{"points":[' }); return (await p.innerText('#view')).length > 0
-  }, 'B8'),
+  }),
   check('Modifier un point exclu ne le remet pas à faire', async () => {
     const p = await open(T10); await p.evaluate(() => { go(3, 3); edit(3) }); await p.fill('[name=time]', '10:00'); await p.fill('[name=why]', 'x')
     await p.evaluate(() => document.querySelector('#editform .primary').click()); return (await get(p, 3)).status === 'Exclu'
-  }, 'B9'),
+  }),
   check('GPS refusé : le message parle du GPS, pas de l’adresse', async () => {
     const p = await open(T10, { gps: false }); await start(p); return !/Adresse à vérifier/.test(await p.innerText('#view'))
-  }, 'B10')
+  }),
+  // ---- La journée en cours : c'est ici que tout se joue ----
+  check('Point fait hors ordre : la suite repart de ce point', async () => {
+    const p = await open(T10); await start(p); const ordre = await p.evaluate(() => session().ordre.slice())
+    const id = ordre[7]; await validate(p, id); await p.clock.runFor(500)
+    return p.evaluate(({ id, ordre }) => { const o = session().ordre; return !o.includes(id) && o.length === ordre.length - 1 && session().anchor === id && session().evts.some(e => e.type === 'HORS_ORDRE' && e.id === id) && plan().S.xy && plan().missed.length === 0 }, { id, ordre })
+  }),
+  check('Fermeture constatée : note gardée, suite recalculée', async () => {
+    const p = await open(T10); await start(p); const id = await p.evaluate(() => pending()[0].id)
+    await p.evaluate(id => { closedForm(id); $('memo').value = 'Fermé jusqu’au 3 janvier'; $('withNote').requestSubmit() }, id); await p.clock.runFor(500)
+    return p.evaluate(id => point(id).status === 'Fermé' && db.logs.at(-1).memo.includes('3 janvier') && pending()[0].id !== id && session().evts.some(e => e.type === 'FERMETURE'), id)
+  }),
+  check('Replanifier faute de place : liste réorganisée, point pas en tête, conservé après rechargement', async () => {
+    const p = await open(T10); await start(p); const id = await p.evaluate(() => pending()[0].id)
+    await p.evaluate(id => { move(id); document.querySelector('.puces button').click(); reschedule(id) }, id)
+    const un = await p.evaluate(id => ({ i: session().ordre.indexOf(id), o: session().ordre.join(), m: point(id).motif }), id)
+    await p.reload(); await p.clock.runFor(3000)
+    return un.i >= 3 && un.m === 'no_parking' && await p.evaluate(({ id, o }) => session().ordre.join() === o && pending()[0].id !== id, { id, o: un.o })
+  }),
+  check('À partir de 17h30 pour un service du soir à 19h : passage à 19h au plus tôt', async () => {
+    const p = await open('2026-12-29T15:00:00+01:00'); await start(p); await p.evaluate(() => reschedule(19, '17:30'))
+    return p.evaluate(() => { const c = plan().result.find(c => c.p.id === 19); return c.m >= 1140 && c.m + 10 <= 1320 })
+  }),
+  check('Demain : point fermé ce jour-là, l’app l’explique et ne déplace rien', async () => {
+    const p = await open(T10); await start(p); await p.evaluate(() => tomorrow(55))
+    return /Fermé mercredi/.test(await p.innerText('#modal')) && (await get(p, 55)).day === 1
+  }),
+  check('Demain : inséré à une heure où il est ouvert, retiré de la suite du jour', async () => {
+    const p = await open(T10); await start(p); await p.evaluate(() => tomorrow(20))
+    return p.evaluate(() => { const q = point(20); return q.day === 2 && mins(q.time) >= 720 && mins(q.time) <= 870 && !session().ordre.includes(20) })
+  }),
+  check('Annuler une validation remet exactement la situation d’avant', async () => {
+    const p = await open(T10); await start(p); const a = await p.evaluate(() => [pending()[0].id, session().ordre.join()])
+    await validate(p, a[0]); await p.click('#toast button')
+    return p.evaluate(a => point(a[0]).status === 'À faire' && session().ordre.join() === a[1] && session().anchor === undefined, a)
+  }),
+  check('Fait en partie : signalé dans le récap', async () => {
+    const p = await open(T10); await start(p); await p.evaluate(() => { validatePoint(11); document.querySelector('[value="Panier"]').checked = true; $('withNote').requestSubmit() })
+    return p.evaluate(() => { go(1, 2); return /fait en partie, reste : panier/.test($('report').innerText) && !/avance|Ordre|recalcul/i.test($('report').innerText) })
+  }),
+  check('Point de demain à côté : proposé, puis fait maintenant et compté aujourd’hui', async () => {
+    const p = await open('2026-12-29T16:30:00+01:00', { xy: [50.6421, 5.5684] }); await start(p); if (await p.evaluate(() => opportunites().some(q => q.id === 30))) return false // 30 est fermé le mardi
+    if (!/prévu.? demain/.test(await p.innerText('#view'))) return false
+    await p.evaluate(() => { voirProches(); avancer(true) })
+    return p.evaluate(() => point(42).day === 1 && point(42).plannedDay === 2 && [42, 43].includes(pending()[0].id))
+  }),
+  check('Heure de fin : les points qui ne tiennent plus sont annoncés, aucun n’est perdu', async () => {
+    const p = await open(T10); await start(p); await p.evaluate(() => { maSituation(); $('finForm').fin.value = '16:00'; $('finForm').requestSubmit() })
+    return p.evaluate(() => { const r = plan(); return r.missed.length > 0 && r.sim.fin <= 960 && r.result.length + r.missed.length === 31 && r.calc[r.missed[0].p.id].cause === 'Après ton heure de fin' })
+  }),
+  check('Navigation lancée : le prochain arrêt ne change plus sur une simple validation', async () => {
+    const p = await open(T10); await start(p)
+    return p.evaluate(() => { const o = session().ordre, but = o[3]; partir(but); session().ordre = [but, ...o.filter(x => x !== but)]; routeCache = null; recalculer('test', { fort: true }); return pending()[0].id === but })
+  }),
+  check('Shift oublié la veille : clôture proposée à la dernière action', async () => {
+    const p = await open('2026-12-29T17:00:00+01:00'); await start(p); await validate(p, 11); await p.clock.fastForward(15 * 3600000)
+    await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); render() })
+    if (!/toujours ouvert/.test(await p.innerText('#view'))) return false
+    await p.click('text=Terminer à 17:00')
+    return p.evaluate(() => shiftDay === 2 && db.sessions[1].state === 'end' && duration(db.sessions[1]) < '00:01:00')
+  }),
+  check('Point « Modifié » en Validé : compté comme un vrai passage', async () => {
+    const p = await open(T10); await start(p); await p.evaluate(() => { edit(14); $('editform').status.value = 'Validé'; $('editform').why.value = 'x'; $('editform').requestSubmit() })
+    return p.evaluate(() => point(14).status === 'Validé' && session().anchor === 14 && db.logs.at(-1).result === 'Validé')
+  }),
+  check('Copie de secours : une sauvegarde abîmée est récupérée', async () => {
+    const p = await open(T10); await start(p); await validate(p, 14); await p.clock.runFor(2000)
+    await p.evaluate(() => localStorage.setItem('virage-liege-20261228', '{"points":[')); await p.reload()
+    return (await get(p, 14)).status === 'Validé' && await p.evaluate(() => localStorage.getItem('virage-illisible') !== null)
+  }),
+  // ---- IA simulée : on teste la mécanique, pas la qualité d'un modèle ----
+  check('IA : ordre proposé, contrôlé, puis réellement appliqué dans la liste', async () => {
+    let vu; const p = await open(T10, { ia: q => { if (q.prompt !== 'automatic-reschedule') return null; vu = q.contexte; const o = q.contexte.currentOrder.filter(x => x !== q.contexte.targetStop); return { version: q.contexte.version, decision: 'REORDER', nextStopId: o[1], proposedOrder: [o[1], o[0], ...o.slice(2, 6)], deferredStops: [], warnings: [], explanation: 'Test IA', escalate: false } } })
+    await start(p); await p.evaluate(() => { motif = 'no_parking'; reschedule(pending()[0].id) }); await p.clock.runFor(1000); await p.waitForFunction(() => db.ia?.some(x => x.prompt === 'automatic-reschedule'))
+    const r = await p.evaluate(() => ({ j: db.ia.at(-1), n: session().ordre.length, un: pending()[0].id, d: session().decisions.at(-1) }))
+    return vu.reason === 'no_parking' && r.n === 31 && (r.j.resultat === 'appliqué' ? r.d.source === 'IA' && r.d.texte === 'Test IA' : r.j.resultat === 'refusé' && !!r.j.motif)
+  }),
+  check('IA : proposition impossible refusée, moteur local gardé', async () => {
+    const p = await open(T10, { ia: q => ({ version: q.contexte.version, decision: 'REORDER', nextStopId: 3, proposedOrder: [3, 14], deferredStops: [], warnings: [], explanation: 'x', escalate: false }) })
+    await start(p); const avant = await p.evaluate(() => { reschedule(pending()[0].id); return session().ordre.join() }); await p.clock.runFor(1000); await p.waitForFunction(() => db.ia?.at(-1)?.resultat === 'refusé')
+    return p.evaluate(a => session().ordre.join() === a && /inconnu/.test(db.ia.at(-1).motif) && point(3).status === 'Exclu', avant)
+  }),
+  check('IA : réponse tardive, le point validé entre-temps ne revient pas', async () => {
+    let go; const attente = new Promise(r => go = r), p = await open(T10, { ia: async q => { if (q.prompt !== 'automatic-reschedule') return null; await attente; return { version: q.contexte.version, decision: 'REORDER', nextStopId: q.contexte.currentOrder[0], proposedOrder: q.contexte.currentOrder, deferredStops: [], warnings: [], explanation: 'tard', escalate: false } } })
+    await start(p); await p.evaluate(() => reschedule(pending()[0].id)); await p.clock.runFor(1000); const id = await p.evaluate(() => pending()[0].id); await validate(p, id); await p.clock.runFor(200); go()
+    await p.waitForFunction(() => db.ia?.some(x => x.prompt === 'automatic-reschedule'))
+    return p.evaluate(id => point(id).status === 'Validé' && !session().ordre.includes(id) && session().ordre.length === 30, id)
+  }),
+  check('IA : trois validations rapprochées, une seule analyse', async () => {
+    let n = 0; const p = await open(T10, { ia: q => { if (q.prompt === 'validation-review') n++; return null } })
+    await start(p); await p.clock.runFor(2000); for (let i = 0; i < 3; i++) { await validate(p, await p.evaluate(() => pending()[0].id)); await p.clock.runFor(4000) }
+    const avant = n; await p.clock.runFor(70000); await p.waitForTimeout(300); return avant === 0 && n === 1
+  }),
+  check('IA : hors connexion rien ne bloque, un seul résumé au retour du réseau', async () => {
+    const vus = []; const p = await open(T10, { ia: q => { vus.push(q.prompt); return null } })
+    await start(p); await p.clock.runFor(2000); await p.waitForTimeout(200); vus.length = 0; await p.context().setOffline(true)
+    for (let i = 0; i < 3; i++) { await validate(p, await p.evaluate(() => pending()[0].id)); await p.clock.runFor(500) }
+    const horsLigne = vus.length; await p.context().setOffline(false); await p.clock.runFor(2000); await p.waitForTimeout(300)
+    return horsLigne === 0 && vus.join() === 'late-route-recovery' && await p.evaluate(() => db.points.filter(q => q.day === 1 && q.status === 'Validé').length === 3)
+  })
 ])
 await browser.close(); server.close()
 console.log(broken ? `\n${broken} résultat(s) inattendu(s)` : '\nAucune régression')

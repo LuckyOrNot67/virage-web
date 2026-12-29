@@ -250,3 +250,22 @@ main:has(.leg){padding-top:16px}
 .spinner{height:30px;width:30px;border:3px solid #dfe9ff;border-top-color:#204ff0;border-radius:50%;margin:12px auto;animation:rotateShift .85s linear infinite}
 @keyframes rotateShift{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spinner{animation:none}}
+
+/* Suite, proximité, motifs */
+.finLigne{margin-top:7px;font-size:14px;font-variant-numeric:tabular-nums}
+.reflexion{color:#204ff0;font-weight:600;animation:souffle 1.3s ease-in-out infinite alternate}
+@keyframes souffle{from{opacity:.4}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.reflexion{animation:none}}
+.proche{width:100%;justify-content:flex-start;text-align:left;border:0;background:#e2f6ec;color:#075f43;border-radius:13px;margin-bottom:8px;min-height:44px;padding:8px 12px;font-size:14px}
+.proche span{flex:1}
+.puces{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.puces button{min-height:44px;padding:8px 13px;border-radius:22px;border:0;background:#eef1f6;font-size:14px}
+.puces button[aria-pressed=true]{background:#204ff0;color:#fff}
+.partiel{margin:0 0 14px}
+.partiel summary{min-height:44px;display:flex;align-items:center;color:#1855d9;font-weight:600;font-size:15px}
+#withNote .partiel label{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 12px;border-radius:12px;background:#eef1f6;font-size:15px}
+.partiel input{width:20px;height:20px;min-height:0;margin:0}
+#toast button{pointer-events:auto;margin-left:12px;min-height:36px;padding:4px 12px;color:#fff;background:#ffffff2b;border:0}
+[contenteditable]{outline-offset:4px;-webkit-user-select:text;user-select:text}
+@media(max-height:730px){.screenHome .finLigne{margin-top:3px;font-size:13px}.screenHome .proche{min-height:40px;margin-bottom:5px}}
+@media(max-height:730px){.screenHome .locState,.screenHome .topprogress .bar{display:none}.screenHome .topprogress{padding:5px 3px}.screenHome .finLigne{margin-top:0}.screenHome .proche{font-size:13px;padding:6px 10px;gap:7px;min-height:44px;line-height:1.2}.screenHome .home .posters{padding:4px 8px}.screenHome .home .memo{margin-top:4px;padding:5px 9px;min-height:30px}.screenHome .home .info{margin-top:3px}}

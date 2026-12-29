@@ -1,0 +1,215 @@
+// Moteur de calcul : horaires, trajets, simulation, optimisation, vérification.
+// Aucune dépendance à l'écran ni au stockage : utilisable dans l'app et dans les tests.
+// Les heures sont des minutes depuis minuit du jour de travail : 1h du matin après le shift vaut 1500.
+const Moteur=(()=>{
+const JOUR=1440,MARCHE_MAX=.85,VOITURE_MAX=1.1,PARKING=10,ATTENTE_MAX=20
+const hm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(Math.round(m)%60).padStart(2,'0')
+const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3))
+const sansAccent=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+
+// ---- Horaires ----
+// Ne devine rien : ce qui n'est pas lisible est marqué incertain.
+function plages(texte,{jour='',note='',prevu=''}={}){
+ const t=sansAccent(texte),n=sansAccent(note),j=sansAccent(jour)
+ const fermeLe=s=>j&&Array.from(s.matchAll(/ferme[es]*\s([^.·;\n]*)/g)).some(m=>m[1].includes(j))
+ if(fermeLe(t)||fermeLe(n))return {plages:[],incertain:false,ferme:true}
+ const incertain=/confirmer|verifier|selon|vacances| ou /.test(t)
+ const liste=Array.from(t.matchAll(/(\d{1,2})\s*[h:]\s*(\d{2})?\s*(?:-|–|—|a|jusqu'a)\s*(\d{1,2})\s*[h:]\s*(\d{2})?/g),m=>[+m[1]*60+Number(m[2]||0),+m[3]*60+Number(m[4]||0)])
+  .filter(([a,b])=>a<=JOUR&&b<=JOUR&&a!==b).map(([a,b])=>[a,b<=a?b+JOUR:b]).sort((a,b)=>a[0]-b[0])
+ if(liste.length)return {plages:liste,incertain,ferme:false}
+ if(/^\s*ferme[es]*\s*$/.test(t))return {plages:[],incertain:false,ferme:true}
+ const lire=r=>{const m=t.match(r);return m?+m[1]*60+Number(m[2]||0):null}
+ const debut=lire(/des\s*(\d{1,2})\s*[h:]\s*(\d{2})?/),fin=lire(/(?:fin|jusqu'a)\s*(\d{1,2})\s*[h:]\s*(\d{2})?/)
+ if(/seance/.test(t))return {plages:[[0,JOUR+120]],incertain:true,ferme:false}
+ const a=debut??(prevu?mins(prevu):0)
+ return {plages:[[a,fin!==null&&fin>a?fin:JOUR]],incertain:true,ferme:false,finInconnue:fin===null}
+}
+function decrire(texte){
+ const r=plages(texte)
+ if(r.ferme)return 'Fermé'
+ if(!/\d/.test(texte))return 'Horaires inconnus · à confirmer'
+ return r.plages.map(([a,b])=>hm(a).replace(':','h')+(r.finInconnue?' · fin inconnue':'–'+hm(b).replace(':','h'))).join(' puis ')+(r.incertain?' · à confirmer':'')
+}
+// Premier passage possible à partir de t, visite complète comprise.
+function creneau(p,t){
+ const des=Math.max(t,p.pasAvant||0)
+ for(const [a,b] of p.plages){
+  const m=Math.max(des,a)
+  if(m+p.duree<=b)return {m,fin:b,attente:m-t}
+ }
+ return null
+}
+
+// ---- Trajets (estimations à vol d'oiseau, faute de vraies durées) ----
+const dist=(a,b)=>a&&b?Math.hypot((a[0]-b[0])*111.2,(a[1]-b[1])*70.6):null
+const aPied=k=>k<.03?0:Math.max(2,Math.ceil(k*19))
+const enVoiture=k=>Math.ceil(5+Math.min(k,5)*3+Math.max(0,Math.min(k-5,15))*1.45+Math.max(0,k-20)*.77)
+function trajet(xy,voiture,cible){
+ const k=dist(xy,cible)
+ if(k===null)return {minutes:14,mode:'inconnu',km:null,parking:0,voiture:cible||voiture}
+ const v=voiture&&dist(xy,voiture)<=3?voiture:xy
+ const retour=aPied(dist(xy,v)),route=dist(v,cible)
+ const auto=retour+enVoiture(route)+PARKING
+ if(k<=MARCHE_MAX&&route<=VOITURE_MAX&&aPied(k)<=auto+4)return {minutes:aPied(k),mode:'pied',km:k,parking:0,voiture:v}
+ return {minutes:auto,mode:'voiture',km:route,parking:PARKING,retour,voiture:cible}
+}
+
+// ---- Simulation d'un ordre de passage ----
+// S : {depart, xy, voiture, finMax, sansPanier, points:[{id,xy,plages,duree,pasAvant,rangMin,panier}], regles:{dernier,avant}}
+function simuler(S,ordre){
+ const par=S.index||(S.index=new Map(S.points.map(p=>[p.id,p])))
+ let t=S.depart,xy=S.xy,v=S.voiture,cout=0
+ const r={etapes:[],manques:[],attente:0,trajet:0,marche:0,parkings:0,km:0,fin:t}
+ const rang=new Map()
+ for(const id of ordre){
+  const p=par.get(id)
+  if(!p)continue
+  const j=trajet(xy,v,p.xy),arrivee=t+j.minutes,c=creneau(p,arrivee)
+  if(!c||(S.finMax&&c.m+p.duree>S.finMax)){r.manques.push(id);continue}
+  const n=r.etapes.length,marge=c.fin-c.m-p.duree
+  r.etapes.push({id,trajet:j.minutes,mode:j.mode,km:j.km,parking:j.parking,arrivee,passage:c.m,attente:c.attente,ferme:c.fin,marge,fin:c.m+p.duree})
+  rang.set(id,n)
+  r.attente+=c.attente;r.trajet+=j.minutes;r.km+=j.km||0
+  if(j.mode==='pied')r.marche+=j.minutes
+  if(j.parking)r.parkings++
+  if(marge<15)cout+=(15-marge)*.5
+  if(p.rangMin&&n<p.rangMin)cout+=150*(p.rangMin-n)
+  if(S.sansPanier&&p.panier&&n<4)cout+=30*(4-n)
+  if(n===0&&c.attente>ATTENTE_MAX)cout+=60
+  t=c.m+p.duree;xy=p.xy||xy;v=j.voiture
+ }
+ r.fin=t
+ const faits=r.etapes.length
+ for(const id of S.regles?.dernier||[])if(rang.has(id))cout+=80*(faits-1-rang.get(id)>0?1:0)+(faits-1-rang.get(id))*4
+ for(const [a,b] of S.regles?.avant||[])if(rang.has(a)&&rang.has(b)&&rang.get(a)>rang.get(b))cout+=300
+ r.cout=cout+r.manques.length*600+(t-S.depart)+r.attente*.3+r.trajet*.7+r.parkings*5
+ return r
+}
+
+// ---- Optimisation : constructions variées, puis retraits et réinsertions. Résultat reproductible. ----
+function optimiser(S,{initial=[],fixe=[],essais=45000}={}){
+ const tete=fixe.filter(id=>S.points.some(p=>p.id===id)),reste=S.points.filter(p=>!tete.includes(p.id))
+ if(reste.length<2)return [...tete,...reste.map(p=>p.id)]
+ let n=0,g=7
+ const hasard=()=>(g=(g*1103515245+12345)%2147483648)/2147483648
+ const note=o=>{n++;return simuler(S,[...tete,...o]).cout}
+ const base=simuler(S,tete),ou=base.etapes.length?S.points.find(p=>p.id===base.etapes.at(-1).id).xy:S.xy
+ const connus=initial.filter(id=>reste.some(p=>p.id===id))
+ const pool=[]
+ const garder=o=>pool.push({o,cout:note(o)})
+ garder([...connus,...reste.map(p=>p.id).filter(id=>!connus.includes(id))])
+ function construire(urgence,attente,bruit){
+  const libres=[...reste],o=[];let t=base.fin,xy=ou,v=S.voiture
+  while(libres.length){
+   let choix=null
+   for(const p of libres){
+    const j=trajet(xy,v,p.xy),c=creneau(p,t+j.minutes)
+    const s=c?j.minutes+c.attente*attente+urgence*Math.min(300,c.fin-c.m)+hasard()*bruit:9999
+    if(!choix||s<choix.s)choix={s,p,j,c}
+   }
+   libres.splice(libres.indexOf(choix.p),1);o.push(choix.p.id)
+   if(choix.c){t=choix.c.m+choix.p.duree;xy=choix.p.xy||xy;v=choix.j.voiture}
+  }
+  return o
+ }
+ for(const u of [0,.03,.08,.15,.3])for(const a of [.7,1.6])garder(construire(u,a,0))
+ for(let i=0;i<Math.min(40,essais/500);i++)garder(construire(hasard()*.25,.5+hasard()*1.5,8))
+ pool.sort((x,y)=>x.cout-y.cout)
+ // Retirer quelques points et remettre chacun à sa meilleure place.
+ function secouer(o,taille){
+  const debut=Math.floor(hasard()*o.length),ote=[]
+  let r=[...o]
+  if(hasard()<.5)ote.push(...r.splice(Math.min(debut,r.length-taille),taille))
+  else for(let i=0;i<taille;i++)ote.push(...r.splice(Math.floor(hasard()*r.length),1))
+  for(let i=ote.length-1;i>0;i--){const k=Math.floor(hasard()*(i+1));[ote[i],ote[k]]=[ote[k],ote[i]]}
+  let cout=Infinity
+  for(const id of ote){
+   let place=0;cout=Infinity
+   for(let k=0;k<=r.length;k++){const c=note([...r.slice(0,k),id,...r.slice(k)]);if(c<cout){cout=c;place=k}}
+   r.splice(place,0,id)
+  }
+  return {o:r,cout}
+ }
+ let meilleur=pool[0]
+ const pistes=pool.slice(0,3),part=(essais-n)/(pistes.length+1)
+ for(const [i,p] of [...pistes,null].entries()){
+  let ici=p||meilleur;const limite=n+part
+  while(n<limite&&n<essais){
+   const r=secouer(ici.o,Math.min(ici.o.length,1+Math.floor(hasard()*5)))
+   const chaleur=(i<3?6:3)*Math.max(0,(limite-n)/part)
+   if(r.cout<ici.cout+chaleur*hasard()*hasard())ici=r
+   if(r.cout<meilleur.cout-.01)meilleur=r
+  }
+ }
+ // Finition : chaque point à sa meilleure place, jusqu'à ne plus rien gagner.
+ let mieux=true,tours=0
+ while(mieux&&tours++<4){
+  mieux=false
+  for(const id of [...meilleur.o]){
+   const r=meilleur.o.filter(x=>x!==id)
+   for(let k=0;k<=r.length;k++){const o=[...r.slice(0,k),id,...r.slice(k)],c=note(o);if(c<meilleur.cout-.01){meilleur={o,cout:c};mieux=true}}
+  }
+ }
+ return [...tete,...meilleur.o]
+}
+
+// ---- Stratégies comparables, données à l'IA avec leurs résultats calculés ----
+function strategies(S,courant=[]){
+ const liste=[['parcours actuel',courant]]
+ liste.push(['optimum calculé',optimiser(S,{initial:courant,essais:20000})])
+ const sim=simuler(S,liste[1][1])
+ const proches=S.points.map(p=>({p,j:trajet(S.xy,S.voiture,p.xy)})).filter(x=>x.j.mode==='pied'&&creneau(x.p,S.depart+x.j.minutes)?.attente<=5&&!x.p.rangMin).sort((a,b)=>a.j.minutes-b.j.minutes)
+ if(proches.length>1)liste.push(['finir la zone à pied',optimiser(S,{fixe:proches.slice(0,6).map(x=>x.p.id),initial:courant,essais:12000})])
+ const presses=S.points.map(p=>({p,c:creneau(p,S.depart+trajet(S.xy,S.voiture,p.xy).minutes)})).filter(x=>x.c&&x.c.attente<=5&&x.c.fin-S.depart<100&&!x.p.rangMin).sort((a,b)=>a.c.fin-b.c.fin)
+ if(presses.length)liste.push(['fermetures proches d’abord',optimiser(S,{fixe:[presses[0].p.id],initial:courant,essais:12000})])
+ const vus=new Set()
+ if(liste[0][1].join()===liste[1][1].join())liste[0][0]='parcours actuel, déjà l’optimum calculé'
+ return liste.map(([nom,ordre])=>({nom,ordre,sim:nom==='optimum calculé'?sim:simuler(S,ordre)})).filter(x=>{const k=x.ordre.join();if(!x.ordre.length||vus.has(k))return false;vus.add(k);return true})
+}
+
+// ---- Contrôle d'une proposition extérieure ----
+// Un point oublié par la proposition n'est jamais perdu : le moteur le replace.
+// Un report au lendemain n'est jamais appliqué ici : il est rendu à part, pour confirmation.
+function verifier(S,prop,reference,{premier=null}={}){
+ const non=motif=>({ok:false,motif})
+ if(!prop||!Array.isArray(prop.proposedOrder))return non('réponse illisible')
+ const par=new Map(S.points.map(p=>[p.id,p])),ids=prop.proposedOrder
+ const inconnu=ids.find(id=>!par.has(id))
+ if(inconnu!==undefined)return non('point inconnu ou déjà traité : '+inconnu)
+ if(new Set(ids).size!==ids.length)return non('point en double')
+ if(prop.nextStopId!=null&&ids.length&&prop.nextStopId!==ids[0])return non('prochain arrêt différent du début de l’ordre')
+ if(premier!==null&&ids.length&&ids[0]!==premier&&par.has(premier))return non('trajet déjà commencé vers '+premier)
+ const reports=[],demain=[]
+ for(const d of prop.deferredStops||[]){
+  if(!par.has(d.id))return non('report d’un point inconnu : '+d.id)
+  if(d.day==='tomorrow'){demain.push(d.id);continue}
+  if(d.earliest){
+   if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.earliest))return non('heure illisible')
+   let m=mins(d.earliest);if(m<300)m+=JOUR
+   reports.push([d.id,m])
+  }
+ }
+ const T={...S,index:null,points:S.points.map(p=>{const r=reports.find(x=>x[0]===p.id);return r?{...p,pasAvant:Math.max(p.pasAvant||0,r[1])}:p})}
+ const tete=ids.filter(id=>!demain.includes(id)),ref=simuler(S,reference)
+ let ordre=optimiser(T,{fixe:tete,initial:reference,essais:12000}),sim=simuler(T,ordre)
+ // Un point que la proposition rend impossible est replacé s'il existe une meilleure place.
+ const casses=sim.manques.filter(id=>!ref.manques.includes(id))
+ if(casses.length&&casses.length<=2){
+  let o=ordre.filter(id=>!casses.includes(id))
+  for(const id of casses){let mieux=null;for(let k=premier!==null?1:0;k<=o.length;k++){const e=[...o.slice(0,k),id,...o.slice(k)],c=simuler(T,e).cout;if(!mieux||c<mieux.c)mieux={e,c}}o=mieux.e}
+  const essai=simuler(T,o);if(essai.cout<sim.cout){ordre=o;sim=essai}
+ }
+ const perdus=sim.manques.filter(id=>!ref.manques.includes(id))
+ if(sim.manques.length>ref.manques.length)return non(perdus.length+' point(s) perdu(s) : '+perdus.join(', '))
+ const un=sim.etapes[0],unRef=ref.etapes[0]
+ if(un&&un.attente>ATTENTE_MAX&&unRef&&unRef.attente<=ATTENTE_MAX)return non('attente de '+un.attente+' min devant le premier arrêt')
+ if(par.get(un?.id)?.rangMin&&sim.etapes.length>1&&unRef?.id!==un.id)return non('point tout juste reporté remis en premier')
+ for(const [a,b] of S.regles?.avant||[]){const i=ordre.indexOf(a),k=ordre.indexOf(b);if(i>=0&&k>=0&&i>k)return non('ordre imposé non respecté : '+a+' avant '+b)}
+ const gagnes=ref.manques.length-sim.manques.length
+ if(gagnes<=0&&sim.fin>ref.fin+20)return non('fin plus tardive de '+(sim.fin-ref.fin)+' min')
+ if(gagnes<=0&&sim.trajet+sim.attente>ref.trajet+ref.attente+25)return non('trajets et attente plus longs de '+(sim.trajet+sim.attente-ref.trajet-ref.attente)+' min')
+ return {ok:true,ordre,sim,ref,reports,demain,identique:ordre.join()===reference.join()}
+}
+return {JOUR,ATTENTE_MAX,hm,mins,plages,decrire,creneau,dist,aPied,enVoiture,trajet,simuler,optimiser,strategies,verifier}
+})()
+if(typeof module!=='undefined')module.exports=Moteur
