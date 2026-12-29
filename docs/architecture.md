@@ -29,6 +29,8 @@ Changer un point de jour demande toujours l'accord de l'utilisateur.
 
 `moteur.js` ne dépend ni de l'écran ni du stockage. Heures en minutes, la nuit appartient à la journée commencée la veille (2h = 1560, bascule à 5h). Constructions variées puis retraits et réinsertions, résultat reproductible. Coût : points perdus d'abord, puis durée, trajet, attente, stationnements. L'ordre retenu est gardé dans `sessions[jour].ordre` et ne change que sur événement. Les règles propres à une tournée sont dans les données (`liege.regles`), pas dans le code.
 
+Zones : les arrêts proches à pied (14 min en moyenne) forment une zone. Chaque retour dans une zone quittée coûte 16 min fictives, et une marge de moins de 2 h 30 avant une fermeture coûte un peu. Réglages en tête de `moteur.js`.
+
 ## Trajets
 
 `trajets.js` contient les durées et distances à pied et en voiture entre les 60 lieux de la tournée, par les vraies rues et les vrais ponts (OpenStreetMap, serveur public OSRM de FOSSGIS). Il est embarqué, donc disponible sans réseau. Pour le refaire : `node outils/adresses.mjs` puis `node outils/trajets.mjs`. Les coordonnées viennent des adresses officielles belges ; celles des points 5, 23 et 36 et des parkings sont approchées au secteur.

@@ -3,6 +3,9 @@
 // Les heures sont des minutes depuis minuit du jour de travail : 1h du matin après le shift vaut 1500.
 const Moteur=(()=>{
 const JOUR=1440,PARKING=10,ATTENTE_MAX=20,
+ ZONE=14,REVENIR=16,        // zone : minutes à pied en moyenne ; coût, en minutes, d'un retour dans une zone quittée
+ AVANCE=150,PRUDENCE=.05,   // marge souhaitée avant une fermeture
+ PETIT_PAS=8,LOIN_MAX=30,   // un voisin tout proche reste à pied même si la voiture est un peu loin
  MARCHE_MAX=18,LOIN_VOITURE=22, // minutes à pied au plus : un trajet, puis l'éloignement de la voiture
  CHARGE=1.2,VILLE=1.4,DEPART=2,  // hypothèses : marche avec le bac, circulation et feux, reprise de la voiture
  SANS_LIMITE=99
@@ -90,17 +93,39 @@ function trajet(xy,voiture,cible,{place=null,panier=false}={}){
  const ici=place&&pied(place,cible)<=8?place:cible,fin=pied(ici,cible)
  const route=retour+auto(v,ici)+PARKING+fin
  // À pied : on compte aussi ce que cela ajoute au retour vers la voiture.
- if(marche<=MARCHE_MAX+(panier?6:0)&&loin<=LOIN_VOITURE&&marche+Math.max(0,loin-retour)*.6<=route+3)
+ if(marche<=MARCHE_MAX+(panier?6:0)&&loin<=(marche<=PETIT_PAS?LOIN_MAX:LOIN_VOITURE)&&marche+Math.max(0,loin-retour)*.6<=route+3)
   return {minutes:marche,mode:'pied',km:marche/CHARGE/12,parking:0,retour:panier&&voiture?retour:0,voiture:v,materiel:!!(panier&&voiture)}
  return {minutes:route,mode:'voiture',km:kmAuto(v,ici),parking:PARKING,retour,marche:fin,voiture:ici,materiel:panier}
+}
+
+// Zones : établissements proches à pied les uns des autres (distance moyenne entre groupes).
+function zones(points){
+ let g=points.filter(p=>p.xy).map(p=>[p])
+ const d=new Map(),k=(a,b)=>a.id<b.id?a.id+'/'+b.id:b.id+'/'+a.id
+ const entre=(a,b)=>{const c=k(a,b);if(!d.has(c))d.set(c,Math.min(60,pied(a.xy,b.xy)));return d.get(c)}
+ for(;;){
+  let m=null
+  for(let i=0;i<g.length;i++)for(let j=i+1;j<g.length;j++){
+   let t=0;for(const a of g[i])for(const b of g[j])t+=entre(a,b)
+   t/=g[i].length*g[j].length;if(t<=ZONE&&(!m||t<m.t))m={t,i,j}
+  }
+  if(!m)break
+  g[m.i].push(...g[m.j]);g.splice(m.j,1)
+ }
+ return new Map(g.flatMap((l,i)=>l.map(p=>[p.id,i])))
 }
 
 // ---- Simulation d'un ordre de passage ----
 // enMain : paniers portés maintenant ; portes : nombre emporté à chaque passage à la voiture (sans limite par défaut).
 // S : {depart, xy, voiture, finMax, sansPanier, enMain, portes, points:[{id,xy,place,plages,duree,pasAvant,rangMin,panier}], regles:{dernier,avant}}
+// engage : la tournée a commencé, on termine la zone où l'on se trouve.
 function simuler(S,ordre){
- const par=S.index||(S.index=new Map(S.points.map(p=>[p.id,p])))
- const plein=S.portes||SANS_LIMITE
+ if(!S.index){S.index=new Map(S.points.map(p=>[p.id,p]));S.zones=zones(S.points)}
+ const par=S.index
+ const plein=S.portes||SANS_LIMITE,zone=S.zones,vues=new Set()
+ let derniere=-1
+ // Déjà au travail ici : partir puis revenir compte comme un retour.
+ if(S.engage&&S.xy){if(S.iciDe!==S.index){S.iciDe=S.index;let m=ZONE;S.ici=-1;for(const p of S.points){const k=p.xy?pied(S.xy,p.xy):99;if(k<m){m=k;S.ici=zone.get(p.id)}}}if(S.ici>=0){derniere=S.ici;vues.add(derniere)}}
  let t=S.depart,xy=S.xy,v=S.voiture,main=S.enMain??plein,cout=0
  const r={etapes:[],manques:[],attente:0,trajet:0,marche:0,parkings:0,recharges:0,km:0,fin:t}
  const rang=new Map()
@@ -119,9 +144,14 @@ function simuler(S,ordre){
   if(j.mode==='voiture'||j.materiel)main=plein
   if(besoin&&main<SANS_LIMITE)main=Math.max(0,main-1)
   if(marge<15)cout+=(15-marge)*.5
+  // Ce qui ferme bientôt passe avant ce qui peut attendre : un imprévu ne coûte alors aucun point.
+  if(marge<AVANCE)cout+=(AVANCE-marge)*PRUDENCE
   if(p.rangMin&&n<p.rangMin)cout+=150*(p.rangMin-n)
   if(S.sansPanier&&p.panier&&n<4)cout+=30*(4-n)
   if(n===0&&c.attente>ATTENTE_MAX)cout+=60
+  // Revenir dans une zone déjà quittée : fatigant, et souvent plus long que prévu.
+  const z=zone.get(id)??-1
+  if(z!==derniere){if(z>=0&&vues.has(z))cout+=REVENIR;vues.add(z);derniere=z}
   t=c.m+p.duree;xy=p.xy||xy;v=j.voiture
  }
  r.fin=t;r.voiture=v;r.retourVoiture=pied(xy,v)
@@ -133,7 +163,7 @@ function simuler(S,ordre){
 }
 
 // ---- Optimisation : constructions variées, puis retraits et réinsertions. Résultat reproductible. ----
-function optimiser(S,{initial=[],fixe=[],essais=45000}={}){
+function optimiser(S,{initial=[],fixe=[],essais=80000}={}){
  const tete=fixe.filter(id=>S.points.some(p=>p.id===id)),reste=S.points.filter(p=>!tete.includes(p.id))
  if(reste.length<2)return [...tete,...reste.map(p=>p.id)]
  let n=0,g=7
@@ -160,11 +190,32 @@ function optimiser(S,{initial=[],fixe=[],essais=45000}={}){
  }
  for(const u of [0,.03,.08,.15,.3])for(const a of [.7,1.6])garder(construire(u,a,0))
  for(let i=0;i<Math.min(40,essais/500);i++)garder(construire(hasard()*.25,.5+hasard()*1.5,8))
+ // Parcours zone par zone : zones dans un ordre varié, le plus pressé ou le plus proche d'abord à l'intérieur.
+ const groupes=[...reste.reduce((m,p)=>{const z=S.zones.get(p.id)??-p.id-1;m.set(z,[...(m.get(z)||[]),p]);return m},new Map()).values()]
+ function parZones(){
+  const g=groupes.map(l=>({l:[...l],k:Math.min(...l.map(p=>(p.plages?.at(-1)?.[1]??JOUR)))*hasard()+400*hasard()})).sort((a,b)=>a.k-b.k),o=[],apres=[];let t=base.fin,xy=ou,v=ov
+  for(const {l} of g)while(l.length){
+   let choix=null
+   for(const p of l){const j=trajet(xy,v,p.xy,{place:p.place}),c=creneau(p,t+j.minutes),s=c?j.minutes+c.attente+.05*Math.min(300,c.fin-c.m)+hasard()*4:9999;if(!choix||s<choix.s)choix={s,p,j,c}}
+   l.splice(l.indexOf(choix.p),1)
+   if(!choix.c||choix.c.attente>25){apres.push(choix.p.id);continue}
+   o.push(choix.p.id);t=choix.c.m+choix.p.duree;xy=choix.p.xy||xy;v=choix.j.voiture
+  }
+  return [...o,...apres]
+ }
+ if(groupes.length>1)for(let i=0;i<Math.min(150,essais/150);i++)garder(parZones())
  pool.sort((x,y)=>x.cout-y.cout)
  // Retirer quelques points et remettre chacun à sa meilleure place.
  function secouer(o,taille){
   const debut=Math.floor(hasard()*o.length),ote=[]
   let r=[...o]
+  // Déplacer d'un bloc une suite d'arrêts voisins, sans la défaire.
+  if(hasard()<.25&&o.length>4){
+   const n=2+Math.floor(hasard()*Math.min(8,o.length-3)),bloc=r.splice(Math.min(debut,r.length-n),n)
+   let m=null
+   for(let k=0;k<=r.length;k++)for(const b of n<4?[bloc,[...bloc].reverse()]:[bloc]){const e=[...r.slice(0,k),...b,...r.slice(k)],c=note(e);if(c!==undefined&&(!m||c<m.cout)&&e.join()!==o.join())m={o:e,cout:c}}
+   return m
+  }
   if(hasard()<.5)ote.push(...r.splice(Math.min(debut,r.length-taille),taille))
   else for(let i=0;i<taille;i++)ote.push(...r.splice(Math.floor(hasard()*r.length),1))
   for(let i=ote.length-1;i>0;i--){const k=Math.floor(hasard()*(i+1));[ote[i],ote[k]]=[ote[k],ote[i]]}

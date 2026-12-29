@@ -2,6 +2,12 @@
 
 Format : date, ce qui change pour l'utilisateur, notes techniques, migration éventuelle.
 
+## 29 décembre 2026 — zone par zone
+
+- Un secteur est terminé avant de passer au suivant, et ce qui ferme tôt passe en premier. Signalé par le propriétaire sur le terrain.
+- Un voisin à quelques minutes n'impose plus un retour à la voiture.
+- Consigne de l'IA corrigée quand il manque des paniers.
+
 ## 29 décembre 2026 — vrais trajets et version de test (branche, non publié)
 
 - Durées par les vraies rues à pied et en voiture, retour à la voiture, stationnement et paniers compris, même sans réseau.

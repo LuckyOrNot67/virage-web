@@ -111,14 +111,15 @@ const voitureConnue=(s,xy)=>!s.voiture?null:s.voitureSure||!xy||dist(s.voiture,x
 function situation(d=shiftDay,points){
  const s=session(d),ancre=point(s.anchor),live=d===shiftDay&&s.state
  const xy=(d===shiftDay&&fresh())||(ancre&&geo(ancre))||null
- return {depart:live||d===shiftDay?maintenant():0,xy,voiture:voitureConnue(s,xy),enMain:s.enMain??undefined,portes:s.portes||0,finMax:s.finMax||0,sansPanier:!!s.sansPanier,
+ return {depart:live||d===shiftDay?maintenant():0,xy,engage:!!(live&&s.anchor),voiture:voitureConnue(s,xy),enMain:s.enMain??undefined,portes:s.portes||0,finMax:s.finMax||0,sansPanier:!!s.sansPanier,
   regles:{dernier:regles.dernier||[],avant:regles.avant||[]},
   points:(points||pts.filter(p=>p.day===d&&p.status==='À faire')).map(p=>{const q=auMoteur(p,d);if(!s.anchor&&regles.pasEnPremier?.[d]?.includes(p.id))q.rangMin=Math.max(q.rangMin,1);return q})}
 }
 // ---- Journées pas encore commencées ----
 // Chaque journée garde son propre ordre optimisé. Dès que ses points, horaires ou consignes changent, elle est recalculée,
 // quelle que soit l'action d'origine : report, avance, retrait, ajout, modification, annulation, restauration.
-const cleJour=d=>JSON.stringify([pts.filter(p=>p.day===d&&p.status==='À faire').map(p=>[p.id,p.addr,p.hours,p.note,p.fixed?p.time:'',p.until||'',p.later||0,!!p.f2f,p.facing]).sort((a,b)=>a[0]-b[0]),session(d).finMax||0,!!session(d).sansPanier,session(d).portes||0])
+// Le premier élément change avec la méthode de calcul, pour que l'ordre déjà enregistré soit refait.
+const cleJour=d=>JSON.stringify(['zones',pts.filter(p=>p.day===d&&p.status==='À faire').map(p=>[p.id,p.addr,p.hours,p.note,p.fixed?p.time:'',p.until||'',p.later||0,!!p.f2f,p.facing]).sort((a,b)=>a[0]-b[0]),session(d).finMax||0,!!session(d).sansPanier,session(d).portes||0])
 function debutJour(d,l){
  const prevu=Math.min(540,...l.filter(p=>p.time&&!p.fixed).map(p=>mins(p.time)).filter(m=>m>=360))
  return DATES[d]===dateTravail()?Math.max(prevu,maintenant()):prevu

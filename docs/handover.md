@@ -28,4 +28,4 @@ Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque 
 
 ## Prochaine étape
 
-Après le shift du 29 décembre : déployer la consigne corrigée sur les paniers (`npx wrangler deploy`), puis décider avec le propriétaire quand appeler l'IA. La version de test démarre avec la tournée d'origine et le bilan du lundi : la progression du téléphone reste dans la version principale, qui n'a pas d'export.
+Après le shift du 29 décembre : déployer l'ordre par zones et la consigne corrigée sur les paniers (`npx wrangler deploy`), puis décider avec le propriétaire quand appeler l'IA. La version de test démarre avec la tournée d'origine et le bilan du lundi : la progression du téléphone reste dans la version principale, qui n'a pas d'export.

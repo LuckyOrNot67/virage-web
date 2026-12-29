@@ -238,6 +238,18 @@ await Promise.all([
     const p = await open(T10)
     return p.evaluate(() => { const h = detail(point(11)); return point(11).note === 'F2F noir' && point(11).facing === 'Oui' && /Rattrapage à confirmer/.test(h) && !point(11).f2f && duree(point(11)) === 7 })
   }),
+  check('Zone par zone : tout le secteur Guillemins, puis Liège', async () => {
+    const p = await open(T10); await start(p)
+    return p.evaluate(() => { const sud = [14, 13, 11, 12, 10, 8, 9, 15], S0 = { ...situation(), index: null, voiture: null }
+      for (const [xy, h] of [[[50.6421, 5.5684], 540], [[50.6421, 5.5684], 650], [[50.6241, 5.5667], 540], [[50.6241, 5.5667], 650]]) {
+        const o = Moteur.optimiser({ ...S0, index: null, xy, depart: h, points: S0.points.filter(q => ![37, 38].includes(q.id)) })
+        if (o.slice(0, 9).filter(id => sud.includes(id)).length !== 8) throw Error(h + ' ' + o.join())
+      } return true })
+  }),
+  check('Voisin à 4 min : à pied, sans retour à la voiture', async () => {
+    const p = await open(T10)
+    return p.evaluate(() => Moteur.trajet(geo(point(10)), geo(point(14)), geo(point(8)), { place: TR.noeuds['P:F'] }).mode === 'pied')
+  }),
   // ---- Plusieurs journées ----
   check('Chaque changement réoptimise toutes les journées concernées', async () => {
     const p = await open(T10); await start(p); await p.clock.runFor(500)

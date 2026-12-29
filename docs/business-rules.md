@@ -53,6 +53,8 @@ Note facultative dans tous les cas, conservée dans l'historique.
 
 L'ordre de la feuille est un bon indice géographique, pas une obligation. Prendre en compte : position, heure, horaires, reports, marche et voiture, sens uniques, ponts, trafic si disponible, stationnement, retour à la voiture, matériel, durée de visite, jours suivants, destination finale.
 
+**Zone par zone (demande du propriétaire, 29 décembre 2026).** Terminer un secteur avant d'en changer et ne pas y revenir, sauf ouverture du soir ou point sinon perdu. Dans un secteur, ce qui ferme tôt d'abord. Exemple de Liège : Le 135, Chez Kimi, Brasserie de l'Univers, Maxime / Juliette et tout le secteur Guillemins-Fragnée, puis le centre.
+
 ## Cas réels de référence
 
 1. **Hors ordre** : B fait avant C → tout recalculer depuis B.
