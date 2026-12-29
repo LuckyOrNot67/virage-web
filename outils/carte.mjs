@@ -1,6 +1,6 @@
 // Fabrique carte.js, le fond de carte de Liège embarqué dans l'app : aucune image, aucun réseau, aucun compte.
 // node outils/carte.mjs dossier   où « dossier » contient les réponses Overpass (OpenStreetMap, « out geom ») :
-//   g1 autoroutes, g2 primaires, g3 secondaires, g4 tertiaires, petites et petites2 (rues), e1 e2 (eau), vert (parcs et bois), lieux (noms des quartiers)
+//   g1 autoroutes, g2 primaires, g3 secondaires, g4 tertiaires, petites et petites2 (rues), e1 e2 (eau), vert (parcs et bois), bati (zones construites), rail, batiments, lieux (noms des quartiers)
 import fs from 'fs'
 import path from 'path'
 const D = process.argv[2], S = 50.565, O = 5.53, N = 50.70, E = 5.71, KX = Math.cos(50.63 * Math.PI / 180)
@@ -51,7 +51,20 @@ const surfaces = (fs, min, tol) => fs.flatMap(lire).map(e => anneaux(e).map(l =>
 const eau = surfaces(['e1', 'e2'], 2500, 5), vert = surfaces(['vert'], 9000, 9)
 const RANG = { city: 0, town: 1, suburb: 1, village: 2, quarter: 2 }
 const lieux = lire('lieux').filter(e => e.tags.place in RANG && !/^(Le |Les |En )/.test(e.tags.name)).map(e => [...pt(e), RANG[e.tags.place], e.tags.name])
-const CARTE = { o: [O, N], w: W, h: H, eau: eau.map(f => f.map(coder).join(' ')).join('|'), vert: vert.map(f => f.map(coder).join(' ')).join('|'), rues: sorties.map(c => c.map(coder).join(' ')), lieux }
+const bati = surfaces(['bati'], 9000, 9)
+// Bâtiments du centre : seulement les plus grands, pour donner du relief sans alourdir l'app.
+const batiments = surfaces(['batiments'], 170, 2.5)
+const rail = lire('rail').map(w => simplifier(w.geometry.map(pt), 6)).filter(l => l.every(dedans) && l.length > 1)
+// Noms des grands axes : un par rue, au milieu de son plus long tronçon droit.
+const axes = new Map()
+for (const f of ['g2', 'g3', 'g4']) for (const w of lire(f)) {
+  const nom = w.tags.name; if (!nom || nom.length > 26) continue
+  const l = simplifier(w.geometry.map(pt), 12)
+  l.slice(1).forEach((p, i) => { const a = l[i], n = Math.hypot((p[0] - a[0]) * KX, p[1] - a[1]); if (n > 90 && dedans(p) && dedans(a)) { const v = axes.get(nom) || []; v.push([n, Math.round((a[0] + p[0]) / 2), Math.round((a[1] + p[1]) / 2), Math.round(Math.atan((p[1] - a[1]) / ((p[0] - a[0]) * KX || .01)) * 100) / 100]); axes.set(nom, v) } })
+}
+const noms = [...axes].flatMap(([nom, v]) => { const g = []; for (const x of v.sort((a, b) => b[0] - a[0])) if (g.length < 3 && g.every(y => Math.hypot(x[1] - y[1], x[2] - y[2]) > 700)) g.push(x); return g.map(x => [x[1], x[2], x[3], Math.round(x[0]), nom]) })
+const plat = l => l.map(f => f.map(coder).join(' ')).join('|')
+const CARTE = { o: [O, N], w: W, h: H, eau: eau.map(f => f.map(coder).join(' ')).join('|'), vert: plat(vert), bati: plat(bati), batiments: plat(batiments), rail: rail.map(coder).join(' '), noms, rues: sorties.map(c => c.map(coder).join(' ')), lieux }
 const f = path.join(path.dirname(import.meta.dirname), 'carte.js')
 fs.writeFileSync(f, '// Fond de carte de Liège, fabriqué par outils/carte.mjs. Données © les contributeurs OpenStreetMap (ODbL).\nconst CARTE=' + JSON.stringify(CARTE) + '\n')
-console.log(Math.round(fs.statSync(f).size / 1024) + ' ko', 'eau', CARTE.eau.length, 'vert', CARTE.vert.length, 'rues', CARTE.rues.map(r => r.length).join(' '))
+console.log(Math.round(fs.statSync(f).size / 1024) + ' ko', 'eau', CARTE.eau.length, 'vert', CARTE.vert.length, 'bâti', CARTE.bati.length, 'bâtiments', CARTE.batiments.length, 'rail', CARTE.rail.length, 'noms', noms.length, 'rues', CARTE.rues.map(r => r.length).join(' '))

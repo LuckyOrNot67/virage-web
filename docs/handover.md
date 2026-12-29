@@ -19,7 +19,7 @@ Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque 
 - Voiture : aucune question, aucune détection de stationnement. Elle est crue avec lui au-delà de 15 min de marche (remplace « jamais effacée à cause de la distance »).
 - Version de test indépendante de la production, puis connexion de l'API.
 - Depuis le 29 décembre 2026, il travaille au quotidien avec la version servie par le serveur, plus avec celle de GitHub Pages. Elle contient donc sa vraie progression : ne jamais la redéployer pendant un shift, garder la même adresse et la même clé de stockage.
-- Style choisi : mélange de « La carte » et « Le fil », bleu et blanc, très simple. Refusés : écran coloré en entier, violet, sombre, style ticket, textes énormes.
+- Style choisi : carte partout, feuille façon Apple arrondie en haut et fondue dans la barre d'onglets en bas (seul l'écran « Démarrer » a une feuille détachée), bleu sobre, neutres, version claire et version sombre. Flou derrière les fenêtres de choix. Refusés : orange, violet, écran coloré en entier, style ticket, textes énormes, blanc sur blanc.
 - Aucune dépense ni publication sans son accord.
 
 ## À attendre de lui

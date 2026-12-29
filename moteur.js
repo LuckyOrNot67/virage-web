@@ -4,6 +4,8 @@
 const Moteur=(()=>{
 const JOUR=1440,PARKING=10,ATTENTE_MAX=20,
  ZONE=18,REVENIR=12,        // zone : minutes à pied en moyenne ; coût, en minutes, d'un retour dans une zone quittée
+ REPASSER=7,ICI=5,AILLEURS=9, // coût, en minutes, de repasser à moins de ICI minutes d'un arrêt déjà fait après être parti à AILLEURS
+ MIDI=40, // coût, en minutes, d'un point « Priorité midi » fait après 15h
  AVANCE=150,PRUDENCE=.05,   // marge souhaitée avant une fermeture
  PETIT_PAS=8,LOIN_MAX=30,   // un voisin tout proche reste à pied même si la voiture est un peu loin
  MARCHE_MAX=18,LOIN_VOITURE=22, // minutes à pied au plus : un trajet, puis l'éloignement de la voiture
@@ -115,19 +117,26 @@ function zones(points){
  return new Map(g.flatMap((l,i)=>l.map(p=>[p.id,i])))
 }
 
+// Pour chaque paire : 1 = au même endroit, 2 = nettement ailleurs, 0 = entre les deux.
+function voisinage(points){
+ const n=points.length,m=new Uint8Array(n*n);points.forEach((p,i)=>p.rangPoint=i)
+ for(const a of points)for(const b of points)if(a!==b&&a.xy&&b.xy){const k=pied(a.xy,b.xy);m[a.rangPoint*n+b.rangPoint]=k<=ICI?1:k>=AILLEURS?2:0}
+ return m
+}
+
 // ---- Simulation d'un ordre de passage ----
 // enMain : paniers portés maintenant ; portes : nombre emporté à chaque passage à la voiture (sans limite par défaut).
 // S : {depart, xy, voiture, finMax, sansPanier, enMain, portes, points:[{id,xy,place,plages,duree,pasAvant,rangMin,panier}], regles:{dernier,avant}}
 // engage : la tournée a commencé, on termine la zone où l'on se trouve.
 function simuler(S,ordre){
- if(!S.index){S.index=new Map(S.points.map(p=>[p.id,p]));S.zones=zones(S.points)}
+ if(!S.index){S.index=new Map(S.points.map(p=>[p.id,p]));S.zones=zones(S.points);S.pres=voisinage(S.points)}
  const par=S.index
  const plein=S.portes||SANS_LIMITE,zone=S.zones,vues=new Map()
- let derniere=-1
+ let derniere=-1;const taille=S.points.length,faitsRang=[]
  // Déjà au travail ici : partir puis revenir compte comme un retour.
  if(S.engage&&S.xy){if(S.iciDe!==S.index){S.iciDe=S.index;let m=ZONE;S.ici=-1;for(const p of S.points){const k=p.xy?pied(S.xy,p.xy):99;if(k<m){m=k;S.ici=zone.get(p.id)}}}if(S.ici>=0){derniere=S.ici;vues.set(derniere,S.depart)}}
  let t=S.depart,xy=S.xy,v=S.voiture,main=S.enMain??plein,cout=0
- const r={etapes:[],manques:[],attente:0,trajet:0,marche:0,parkings:0,recharges:0,km:0,fin:t}
+ const r={etapes:[],manques:[],attente:0,trajet:0,marche:0,parkings:0,recharges:0,km:0,repasses:0,fin:t}
  const rang=new Map()
  for(const id of ordre){
   const p=par.get(id)
@@ -147,11 +156,22 @@ function simuler(S,ordre){
   // Ce qui ferme bientôt passe avant ce qui peut attendre : un imprévu ne coûte alors aucun point.
   if(marge<AVANCE)cout+=(AVANCE-marge)*PRUDENCE
   if(p.rangMin&&n<p.rangMin)cout+=150*(p.rangMin-n)
+  // Consigne « Priorité midi » : passer avant 15h tant que c'est faisable.
+  if(p.midi&&S.depart<840&&c.m>=900)cout+=MIDI
   if(S.sansPanier&&p.panier&&n<4)cout+=30*(4-n)
   if(n===0&&c.attente>ATTENTE_MAX)cout+=60
+  // Repasser au même endroit alors que ce point y était déjà faisable : c'est tourner en rond.
+  let boucle=0
+  for(let i=n-1,parti=false;i>=0;i--){
+   const q=S.pres[p.rangPoint*taille+faitsRang[i]]
+   if(q===2)parti=true
+   else if(q===1){if(parti){const f=r.etapes[i].fin;if((p.pasAvant||0)<=f&&p.plages.some(([a,b])=>a<=f&&b>=f+p.duree)){boucle=REPASSER;r.repasses++}}break}
+  }
+  faitsRang.push(p.rangPoint)
   // Revenir dans une zone quittée pour un point qui y était déjà ouvert. Revenir le soir pour un point du soir est normal.
   const z=zone.get(id)??-1
-  if(z>=0){if(z!==derniere&&vues.has(z)&&!((p.pasAvant||0)>vues.get(z))&&p.plages.some(([a,b])=>a<=vues.get(z)&&b>=vues.get(z)+p.duree))cout+=REVENIR;vues.set(z,c.m)}
+  if(z>=0){if(z!==derniere&&vues.has(z)&&!((p.pasAvant||0)>vues.get(z))&&p.plages.some(([a,b])=>a<=vues.get(z)&&b>=vues.get(z)+p.duree))boucle=Math.max(boucle,REVENIR);vues.set(z,c.m)}
+  cout+=boucle
   derniere=z
   t=c.m+p.duree;xy=p.xy||xy;v=j.voiture
  }

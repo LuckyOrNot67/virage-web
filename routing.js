@@ -187,7 +187,7 @@ const maintenant=()=>minute(clock())
 const auMoteur=(p,d=p.day)=>{
  const h=Moteur.plages(p.hours,{jour:nomJour(d),note:p.note,prevu:p.time})
  const plages=p.until?h.plages.map(([a,b])=>[a,Math.min(b,minute(p.until))]).filter(([a,b])=>b>a):h.plages
- return {id:p.id,xy:geo(p),place:TR.noeuds['P:'+p.park]||null,plages,incertain:h.incertain,duree:duree(p),pasAvant:p.fixed?minute(p.time):0,rangMin:p.later||0,panier:p.facing!=='Non'}
+ return {id:p.id,xy:geo(p),place:TR.noeuds['P:'+p.park]||null,plages,incertain:h.incertain,duree:duree(p),pasAvant:p.fixed?minute(p.time):0,rangMin:p.later||0,midi:/priorit[ée]\s+(au\s+)?midi/i.test(p.note||''),panier:p.facing!=='Non'}
 }
 // Premier passage possible pour un point à partir de t, visite complète comprise.
 function slot(p,t){
@@ -386,7 +386,7 @@ const dureeTexte=n=>{n=Math.round(n);const h=Math.floor(n/60),m=n%60;return (h?h
 function travelText(c){return (c.walk?c.materiel?'À pied par la voiture':'À pied':c.mode==='inconnu'?'Trajet':'En voiture')+' · ≈ '+dureeTexte(c.drive)}
 function tripSummary(p){
  const r=plan(),c=r?.result[0]
- if(surPlace(p))return '<b>'+I('ok')+'Tu es sur place</b>'
+ if(surPlace(p))return '<b>'+I('ok')+'Tu es sur place</b><span>'+clock()+'</span>'
  if(!c||c.km===null)return '<b>'+esc(c&&r.S.xy?'Adresse à vérifier':gpsMsg||(!db.gpsEnabled?'GPS désactivé':'En attente du GPS'))+'</b>'+(c?'<span>passage vers '+hm(c.m)+'</span>':'')
  return '<b>'+dureeTexte(c.drive)+(c.walk?' à pied':c.mode==='inconnu'?'':' en voiture')+'</b><span>arrivée '+hm(c.arrival)+'</span>'+(c.wait?'<em>Ouvre à '+hm(c.m)+'</em>':c.marge<20?'<em class="late">Ferme à '+hm(c.end)+'</em>':c.materiel&&c.walk?'<em>Passe prendre un panier</em>':'')
 }
@@ -408,17 +408,36 @@ function pourquoi(c,r){
  return l.join(' ')
 }
 function route(){
- const s=session(),r=plan(),l=(r?.result||[]).slice(0,5)
- if(!r||s.state!=='on'){$('view').innerHTML='<div class="home">'+fondCarte()+panneau('<h2 class="nom">Ta route</h2><p class="doux">Elle s’affiche dès que le shift est lancé.</p>')+'</div>';return}
- const bouton='<button id="recentrer" class="flottant bas" aria-label="Recentrer la carte" '+(vueCarte?'':'hidden')+' onclick="recentrer()">'+I('gps')+'</button>'
- $('view').innerHTML='<div class="home">'+fondCarte(bouton)+panneau(l.length?'<ol class="etapes">'+l.map((c,i)=>'<li><i>'+(i+1)+'</i><button class="pasNom" onclick="fullPoint('+c.p.id+')">'+esc(c.p.name)+'</button><time>'+hm(c.m)+'</time></li>').join('')+'</ol><div class="cmd deux"><button class="plein" onclick="reorganiser()">Réorganiser ma route</button><button class="doublee court" onclick="plusRoute()">Plus</button></div>':'<h2 class="nom">Plus d’arrêt aujourd’hui</h2><div class="cmd"><button class="calme" onclick="joursSuivants()">Voir les jours suivants</button></div>')+'</div>'
+ const s=session(),r=plan(),l=r?.result||[]
+ if(!r||s.state!=='on'){$('view').innerHTML='<div class="home">'+fondCarte()+panneau('<h2 class="nom">Ta route</h2><p class="doux">'+(s.state==='pause'?'Reprends le shift pour voir la suite.':'Voici l’ordre prévu. Il sera recalculé depuis ta position au démarrage.')+'</p>')+'</div>';return}
+ if(etape>l.length)etape=0
+ $('view').innerHTML='<div class="home">'+fondCarte('<div class="legende"><span class="route">En voiture</span><span class="pied">À pied</span></div>')+panneau(l.length?poignee()+vueEtape(l,r):'<h2 class="nom">Plus d’arrêt aujourd’hui</h2><div class="cmd"><button class="calme" onclick="joursSuivants()">Voir les jours suivants</button></div>',l.length&&feuilleBasse?'basse':'')+'</div>'
+}
+// Trajets se lit étape par étape : la carte se place sur chacune, avec la raison d'un retour dans un secteur.
+function vueEtape(l,r){
+ const c=l[etape-1],pas='<button class="pasEtape" aria-label="Étape précédente" '+(etape?'':'disabled')+' onclick="voirEtape('+(etape-1)+')">'+I('gauche')+'</button>',suiv='<button class="pasEtape" aria-label="Étape suivante" '+(etape<l.length?'':'disabled')+' onclick="voirEtape('+(etape+1)+')">'+I('chev')+'</button>'
+ const min=l.reduce((t,x)=>t+x.drive,0),ret=retours(l,r)
+ const texte=c?'<button class="fiche" onclick="fullPoint('+c.p.id+')"><span class="doux">Étape '+etape+' sur '+l.length+' · '+hm(c.m)+'</span><b class="nom">'+esc(c.p.name)+'</b><span class="doux">'+dureeTexte(c.drive)+(c.walk?' à pied':' en voiture')+(ret.has(c.p.id)?' · '+ret.get(c.p.id):'')+'</span></button>'
+ :'<div class="fiche"><span class="doux">Ta route, dans l’ordre</span><b class="nom">'+l.length+' arrêt'+(l.length>1?'s':'')+'</b><span class="doux">'+dureeTexte(min)+' de trajet · '+(ret.size?ret.size+' retour'+(ret.size>1?'s':'')+([...ret.values()].every(t=>t.includes('ouvre'))?', à cause des horaires':' dans un secteur déjà fait'):'aucun retour en arrière')+'</span></div>'
+ return '<div class="etapes">'+pas+texte+suiv+'</div><div class="cmd deux"><button class="plein" onclick="'+(c||!l.length?'voirEtape(0)':'voirEtape(1)')+'">'+(c?'Voir toute la route':'Étape par étape')+'</button><button class="doublee court" onclick="plusRoute()">Plus</button></div>'
+}
+function voirEtape(n){etape=n;vueCarte=null;route();fitHome();peindreCarte()}
+// Secteurs où l'on repasse, avec l'horaire qui l'explique quand il y en a un.
+function retours(l,r){
+ const z=r.S.zones,vues=new Map(),out=new Map();let avant=-1
+ for(const c of l){
+  const k=z?.get(c.p.id)??-1
+  if(k>=0&&k!==avant&&vues.has(k)){const q=auMoteur(c.p).plages||[],h=q.find(([a,b])=>a<=c.m&&b>c.m);out.set(c.p.id,h&&h[0]>vues.get(k)?'retour, ouvre à '+hm(h[0]):'retour dans ce secteur')}
+  if(k>=0)vues.set(k,c.m);avant=k
+ }
+ return out
 }
 function plusRoute(){
  const s=session(),r=plan(),c=r?.result[0],b=boucle(),dec=(s.decisions||[]).slice(-4).reverse()
  show('Ma route',(c?'<h3>Pourquoi '+esc(c.p.name)+'</h3><p class="doux">'+pourquoi(c,r)+'</p>':'')
  +(b.length?'<h3>'+(b.length>1?'Boucle à pied · '+b.length+' arrêts':'À préparer')+'</h3><p class="doux">'+(b.length>1?b.map(x=>esc(x.p.name)).join(' → ')+'<br>':'')+materiel(b)+'</p>':'')
  +(dec.length?'<h3>Derniers choix</h3>'+dec.map(d=>'<p class="logs">'+new Date(d.at).toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels'})+' · '+esc(d.texte)+'</p>').join(''):'')
- +'<div class="cmd"><button class="doublee" onclick="joursSuivants()">Jours suivants</button><button class="calme" onclick="gpsSwitch();modal.close()">'+(db.gpsEnabled?'Désactiver le GPS':'Activer le GPS')+'</button></div><p class="doux petit">'+sourceLabel()+' · '+finTexte()+'<br>'+(r?.sim.retourVoiture>1?'Dernier arrêt à '+dureeTexte(r.sim.retourVoiture)+' à pied de la voiture. ':'')+'Durées sans trafic en direct. Pause et fin coupent le GPS. Trajets © <a class="lien" target="_blank" rel="noopener" href="https://www.openstreetmap.org/fixthemap">OpenStreetMap</a>, FOSSGIS.</p>')
+ +'<div class="cmd"><button class="plein" onclick="modal.close();reorganiser()">Réorganiser ma route</button><button class="doublee" onclick="joursSuivants()">Jours suivants</button><button class="calme" onclick="gpsSwitch();modal.close()">'+(db.gpsEnabled?'Désactiver le GPS':'Activer le GPS')+'</button></div><p class="doux petit">'+sourceLabel()+' · '+finTexte()+'<br>'+(r?.sim.retourVoiture>1?'Dernier arrêt à '+dureeTexte(r.sim.retourVoiture)+' à pied de la voiture. ':'')+'Durées sans trafic en direct. Pause et fin coupent le GPS. Trajets © <a class="lien" target="_blank" rel="noopener" href="https://www.openstreetmap.org/fixthemap">OpenStreetMap</a>, FOSSGIS.</p>')
 }
 function reorganiser(){
  delete session().enRoute

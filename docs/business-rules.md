@@ -11,7 +11,7 @@ Objectif : commencer quand on veut, finir le plus tôt possible, faire un maximu
 ## Interface
 
 - Quatre onglets : Accueil, Liste, Trajets, Récap. Feuilles qui montent du bas, pas d'alertes du navigateur.
-- Très simple : une carte, un panneau blanc, une action principale bleue. Textes de taille normale, ni énormes ni minuscules. Pas d'écran coloré en entier.
+- Très simple : une carte, une feuille, une action principale bleue, en clair comme en sombre. Textes de taille normale, ni énormes ni minuscules. Pas d'écran coloré en entier.
 - Avant le shift : jour, départ conseillé, fin estimée, bouton Démarrer.
 - Pendant : carte, trajet et arrivée, nom, adresse, matériel, remarque, trois prochains arrêts à valider directement. Sans défilement. Ni chrono, ni heure de fin, ni retard sur l'accueil. Actions : Waze, Valider, Fermé, Replanifier ; le reste sous « Plus ».
 - Rien d'ouvert avant longtemps : proposer une pause, le temps libre et l'heure du départ.

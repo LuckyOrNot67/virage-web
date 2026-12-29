@@ -54,9 +54,10 @@ let broken = 0
 let libres = 8
 const attente = []
 async function check(name, run, bug) {
+  if (process.argv[2] && !name.includes(process.argv[2])) return // un mot en argument : ne lancer que ces situations
   let pass = false, detail = ''
   if (libres > 0) libres--; else await new Promise(f => attente.push(f))
-  try { pass = await run() } catch (e) { detail = ' · ' + e.message.split('\n')[0] }
+  try { pass = await run(); if (typeof pass === 'string') { detail = ' · ' + pass; pass = false } } catch (e) { detail = ' · ' + e.message.split('\n')[0] }
   const suivant = attente.shift(); suivant ? suivant() : libres++
   const label = pass ? (bug ? 'CASSÉ' : 'ok') : bug ? 'CONNU' : 'CASSÉ'
   if (label === 'CASSÉ') broken++
@@ -351,9 +352,54 @@ await Promise.all([
   }),
   check('Carte : dessinée sans réseau, tracé jusqu’à l’arrêt, rapide', async () => {
     const p = await open(T10); await start(p)
-    const r = await p.evaluate(() => { const c = $('fond'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let bleu = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === 31 && d[i + 1] === 79 && d[i + 2] === 239) bleu++
+    const r = await p.evaluate(() => { const c = $('fond'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; const t = [1, 3, 5].map(i => parseInt(COULEURS.trait.slice(i, i + 2), 16)); let bleu = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === t[0] && d[i + 1] === t[1] && d[i + 2] === t[2]) bleu++
       const l = chemin([50.633, 5.57], geo(point(6))), fin = l.at(-1), but = surCarte(geo(point(6))); return { bleu, n: l.length, bon: Math.hypot(fin[0] - but[0], fin[1] - but[1]) < 1 } })
     return r.bleu > 200 && r.n > 20 && r.bon
+  }),
+  check('Clair et sombre : choix gardé après fermeture, automatique par défaut, données intactes', async () => {
+    const p = await open(T10); await start(p)
+    const etat = () => p.evaluate(() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor, COULEURS === THEMES[document.documentElement.dataset.theme]])
+    const a = await etat(); await p.emulateMedia({ colorScheme: 'dark' }); await p.waitForFunction(() => document.documentElement.dataset.theme === 'sombre' && COULEURS === THEMES.sombre); const b = await etat()
+    const avant = await p.evaluate(() => { choisirTheme('clair'); return localStorage.getItem('virage-liege-20261228').length }); await p.reload(); await p.waitForFunction(() => typeof COULEURS !== 'undefined' && document.getElementById('fond') && decor.vu); const c = await etat()
+    return a[0] === 'clair' && b[0] === 'sombre' && c[0] === 'clair' && a[1] === c[1] && a[1] !== b[1] && a[2] && b[2] && c[2] && await p.evaluate(n => localStorage.getItem('virage-liege-20261228').length >= n * .9 && session().state === 'on', avant)
+  }),
+  check('Trajets : carte déplacée au doigt, arrêt touché, étapes, retour à toute la route', async () => {
+    const p = await open(T10); await start(p); await p.evaluate(() => go(1, 1))
+    await p.mouse.move(200, 300); await p.mouse.down(); await p.mouse.move(120, 240, { steps: 4 }); await p.mouse.up()
+    if (!await p.evaluate(() => vueCarte && !$('recentrer').hidden && etape === 0)) return 'glissement'
+    await p.click('#recentrer'); if (await p.evaluate(() => vueCarte)) return 'recentrer'
+    const [x, y] = await p.evaluate(() => { const c = $('fond').cibles.find(c => c[2] === 0), b = $('fond').getBoundingClientRect(); return [c[0] + b.left, c[1] + b.top] })
+    await p.mouse.click(x, y); const e = await p.evaluate(() => etape); if (e < 1) return 'arrêt touché'
+    await p.click('[aria-label="Étape suivante"]'); if (await p.evaluate(() => etape) !== e + 1) return 'suivante'
+    const nom = await p.evaluate(() => plan().result[etape - 1].p.name); if (!(await p.innerText('.fiche')).includes(nom)) return 'nom'
+    await p.click('text=Voir toute la route'); return p.evaluate(() => etape === 0)
+  }),
+  check('Carte : pincer garde l’endroit sous les doigts, deux touches agrandissent, partout', async () => {
+    const p = await open(T10); await start(p)
+    for (const onglet of [0, 1]) {
+      const r = await p.evaluate(async v => { go(1, v); const c = $('fond'), att = ms => new Promise(f => setTimeout(f, ms)), ev = (t, id, x, y) => c.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: y, bubbles: true })); c.setPointerCapture = () => {}
+        const vu = () => decor.vu, monde = () => [fixe.cx + vueCarte.x + (150 - c.clientWidth / 2) / c.echelle, fixe.cy + vueCarte.y + (200 - c.clientHeight / 2) / c.echelle]
+        zoomer(c, 1, 150, 200); peindreCarte(); const z = c.echelle, a = monde()
+        ev('pointerdown', 1, 110, 200); ev('pointerdown', 2, 190, 200); for (let i = 1; i <= 10; i++) { ev('pointermove', 1, 110 - i * 3, 200); ev('pointermove', 2, 190 + i * 3, 200) } peindreCarte()
+        const b = monde(), z2 = c.echelle; ev('pointerup', 1, 80, 200); ev('pointerup', 2, 220, 200)
+        zoomDoux(c, .4, 150, 200); await att(400); return { gros: z2 / z, ecart: Math.hypot(a[0] - b[0], a[1] - b[1]) * z2, petit: $('fond').echelle / z2, bouton: !$('recentrer').hidden } }, onglet)
+      if (!(r.gros > 1.5 && r.gros < 2 && r.ecart < 6 && r.petit < .7 && r.bouton)) return JSON.stringify([onglet, r])
+    }
+    await p.click('#recentrer'); return p.evaluate(() => !vueCarte)
+  }),
+  check('Retour : feuille précédente, fermeture, toute la route, puis Accueil ; feuille repliable', async () => {
+    const p = await open(T10); await start(p); const titre = () => p.evaluate(() => modal.open ? $('sheetTitle').textContent : '')
+    await p.click('.trois >> text=Plus'); const un = await titre(); await p.click('text=Fiche de l’établissement'); const deux = await titre()
+    if (!un || !deux || un === deux) return 'feuilles ' + un + deux
+    await p.goBack(); if (await titre() !== un) return 'première'; await p.click('text=Fiche de l’établissement'); await p.click('[aria-label="Retour"]'); if (await titre() !== un) return 'bouton'
+    await p.goBack(); if (await titre()) return 'fermeture'
+    await p.click('nav >> text=Trajets'); await p.click('text=Étape par étape'); await p.goBack(); if (await p.evaluate(() => page !== 1 || etape !== 0)) return 'route'
+    await p.goBack(); if (await p.evaluate(() => page !== 0)) return 'accueil'
+    const haut = () => p.evaluate(() => document.querySelector('.panneau').offsetHeight), h = await haut(); await p.click('.poignee'); const h2 = await haut(); if (h2 > h - 60 || !await p.isVisible('text=Waze')) return 'repli'
+    const b = await p.locator('.poignee').boundingBox(); await p.mouse.move(b.x + 100, b.y + 9); await p.mouse.down(); await p.mouse.move(b.x + 100, b.y - 70, { steps: 4 }); await p.mouse.up(); return await haut() === h
+  }),
+  check('Priorité midi : passé le midi, jamais repoussé au soir quand c’est faisable', async () => {
+    const p = await open(T10); await start(p); return p.evaluate(() => { const c = plan().result.find(c => c.p.id === 19); return !!c && c.m < 840 })
   }),
   check('Rien d’ouvert avant longtemps : pause proposée avec l’heure du départ, gardée pendant la pause', async () => {
     const p = await open(T10); await start(p)

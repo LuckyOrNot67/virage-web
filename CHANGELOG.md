@@ -2,6 +2,17 @@
 
 Format : date, ce qui change pour l'utilisateur, notes techniques, migration éventuelle.
 
+## 29 décembre 2026 — clair, sombre et moins de détours (branche, non publié)
+
+- Version claire et version sombre, carte comprise. Suit l'iPhone, ou choix fixe dans Récap › Apparence.
+- Carte : relief des bâtiments, voies ferrées, noms de rues. Elle se déplace avec élan, se pince et s'agrandit en touchant deux fois, sur tous les écrans.
+- L'arrêt est présenté dans une feuille posée au-dessus de la carte, qui se baisse et se relève.
+- Trajets : toute la route avec le sens de passage, puis étape par étape. Un retour dans un secteur est signalé, avec l'horaire qui l'explique.
+- Récap : un message à la fois, un bouton pour l'envoyer.
+- Retour logique : feuille précédente, fermeture, toute la route, puis Accueil.
+- Ordre : repasser au même endroit sans raison d'horaire est évité. La consigne « Priorité midi » est prise en compte.
+- Technique : `carte.js` passe à 230 ko, réglage gardé dans la clé locale `virage-theme`. Pas de migration.
+
 ## 29 décembre 2026 — nouveaux écrans (branche, non publié)
 
 - Accueil : vraie carte de Liège avec le trajet, l'arrêt en cours et les trois suivants à valider directement. Plus de chrono, d'heure de fin ni de retard.

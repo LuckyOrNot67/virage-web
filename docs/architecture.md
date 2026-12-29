@@ -31,7 +31,7 @@ Changer un point de jour demande toujours l'accord de l'utilisateur.
 
 `moteur.js` ne dépend ni de l'écran ni du stockage. Heures en minutes, la nuit appartient à la journée commencée la veille (2h = 1560, bascule à 5h). Constructions variées puis retraits et réinsertions, résultat reproductible. Coût : points perdus d'abord, puis durée, trajet, attente, stationnements. L'ordre retenu est gardé dans `sessions[jour].ordre` et ne change que sur événement. Les règles propres à une tournée sont dans les données (`liege.regles`), pas dans le code.
 
-Secteurs : calcul interne, jamais affiché. Les arrêts proches à pied (18 min en moyenne) forment un groupe. Revenir dans un groupe quitté pour un point qui y était déjà ouvert coûte 12 min fictives ; y revenir le soir pour un point du soir ne coûte rien. Une marge de moins de 2 h 30 avant une fermeture coûte un peu. Réglages en tête de `moteur.js`.
+Secteurs : calcul interne, jamais affiché. Les arrêts proches à pied (18 min en moyenne) forment un groupe. Revenir dans un groupe quitté pour un point qui y était déjà ouvert coûte 12 min fictives ; y revenir le soir pour un point du soir ne coûte rien. Une marge de moins de 2 h 30 avant une fermeture coûte un peu. Réglages en tête de `moteur.js`. Repasser à moins de 5 min à pied d'un arrêt déjà fait, après s'être éloigné de 9 min ou plus, coûte 7 min si le point y était déjà faisable. Un point « Priorité midi » passé après 15h coûte 40 min.
 
 ## Trajets
 
