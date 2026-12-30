@@ -2,6 +2,11 @@
 
 Format : date, ce qui change pour l'utilisateur, notes techniques, migration éventuelle.
 
+## 30 décembre 2026 — l'app voit quand tu es en avance
+
+- Si tu vas plus vite que prévu et qu'un battement d'au moins 30 minutes apparaît, une fenêtre propose toute seule les points qui tiennent dedans. Un appui les ajoute, sans retarder la suite.
+- « Non, garder pour demain » la fait taire deux heures. Une ligne sur l'accueil permet d'y revenir.
+
 ## 30 décembre 2026 — prendre de l'avance
 
 - Un long trou dans la journée ou une pause : l'app propose les points de demain ouverts maintenant, dans l'ordre, avec les heures de passage.

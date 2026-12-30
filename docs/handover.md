@@ -29,7 +29,7 @@ Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque 
 
 ## Prochaine étape
 
-« Prendre de l'avance » (`avance.js`) ajouté le 30 décembre 2026 : remplit un trou avec les points des jours suivants. Les horaires incertains sont proposés après les autres, avec la mention « Horaire pas sûr ». En ligne sur Virage Test, pas sur la version principale.
+« Prendre de l'avance » (`avance.js`) ajouté le 30 décembre 2026 : remplit un trou avec les points des jours suivants. Les horaires incertains sont proposés après les autres, avec la mention « Horaire pas sûr ». Une fenêtre s'ouvre seule quand la journée prend de l'avance (`guetterAvance`). En ligne sur Virage Test, pas sur la version principale.
 
 Position et gestes de la carte revus le 30 décembre 2026 : `poserEcran()` garde le même canvas entre deux écrans (ne jamais le recréer, Safari peut couper le geste en cours), `maPosition()` est la seule source du point bleu. Le défaut de geste signalé sur iPhone a été reproduit en supprimant une fin de geste (doigt « fantôme » dans `doigts`), puis corrigé : à confirmer sur le téléphone. En ligne sur Virage Test.
 

@@ -231,7 +231,7 @@ function ouvrirJour(d){shiftDay=d;go(d,0)}
 function pickDay(){show('Choisir la tournée',JOURS.map(i=>'<button class="wide" onclick="shiftDay='+i+';modal.close();go('+i+',0)">'+days[i]+' décembre</button>').join(''))}
 function forecasts(){return liveDay()?plan()?.calc||{}:{}}
 function eta(p){if(!liveDay()){const s=session(p.day),m=s.state?null:s.prevu?.[p.id];return m!=null?hm(m):p.fixed?p.time:''}return '<span data-eta="'+p.id+'">'+p.time+'</span>'}
-let lastMinute=clock()
+let lastMinute=clock(),guetMinute=clock()
 function tick(){
  if(clock()!==lastMinute&&!modal.open&&!swipe){
  lastMinute=clock()
@@ -283,7 +283,7 @@ function conclure(id,state,memo='',{reste=[]}={}){
  if(s.state==='on')setTimeout(()=>{
   recalculer({FERMETURE:'Suite recalculée après une fermeture',ANTICIPE:'Suite recalculée, point d’un autre jour fait',HORS_ORDRE:'Suite recalculée depuis '+p.name,VALIDATION:'Suite ajustée'}[type],{fort:type!=='VALIDATION'})
   evenement(type,{id,note:memo});if(memo&&type==='VALIDATION'&&/ferm|revenir|repasser|\d ?h/i.test(memo))evenement('NOTE',{id,note:memo})
-  refreshRoute()
+  refreshRoute();guetterAvance()
  },30)
  return true
 }
@@ -456,7 +456,7 @@ function home(a,p,n){
  if(locating())html='<div role="status"><div class="spinner"></div><h2 class="nom">Calcul du premier arrêt…</h2><p class="doux">Recherche de ta position</p></div>'
  else if(running&&p){
   const ici=surPlace(p)
-  html=poignee()+'<div class="bandeau'+(ici?' ici':'')+'" id="tripStart" data-ici="'+ici+'">'+tripSummary(p)+'</div>'+bandeauIci()+(bandeauAvance()||bandeauProche())+brief(p,ici)+suite(1)
+  html=poignee()+'<div class="bandeau'+(ici?' ici':'')+'" id="tripStart" data-ici="'+ici+'">'+tripSummary(p)+'</div>'+bandeauIci()+(bandeauAvance()||bandeauProche()||bandeauPlus())+brief(p,ici)+suite(1)
  }
  else if(running&&waiting().length)html=bandeauIci()+waitingView()
  else{
@@ -646,6 +646,7 @@ function rememberNext(){
   routeCache=null;save()
  }
  surveiller()
+ if(clock()!==guetMinute){guetMinute=clock();guetterAvance()}
  const id=pending()[0]?.id
  if(s.pin!==id){s.pin=id;save()}
 }
