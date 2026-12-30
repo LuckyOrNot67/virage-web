@@ -190,7 +190,7 @@ const maintenant=()=>DATES[shiftDay]===dateReelle()?mins(clock()):minute(clock()
 const auMoteur=(p,d=p.day)=>{
  const h=Moteur.plages(p.hours,{jour:nomJour(d),note:p.note,prevu:p.time})
  const plages=p.until?h.plages.map(([a,b])=>[a,Math.min(b,minute(p.until))]).filter(([a,b])=>b>a):h.plages
- return {id:p.id,xy:geo(p),place:TR.noeuds['P:'+p.park]||null,plages,incertain:h.incertain,duree:duree(p),pasAvant:p.fixed?minute(p.time):0,rangMin:p.later||0,midi:/priorit[ée]\s+(au\s+)?midi/i.test(p.note||''),panier:p.facing!=='Non'}
+ return {id:p.id,xy:geo(p),place:TR.noeuds['P:'+p.park]||null,plages,incertain:h.incertain,duree:duree(p),pasAvant:p.fixed?minute(p.time):0,rangMin:p.later||0,midi:/priorit[ée]\s+(au\s+)?midi/i.test(p.note||''),avance:!!p.avance,panier:p.facing!=='Non'}
 }
 // Premier passage possible pour un point à partir de t, visite complète comprise.
 function slot(p,t){

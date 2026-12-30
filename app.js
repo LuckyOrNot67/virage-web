@@ -41,9 +41,9 @@ function attente(){
 function prendrePause(){const a=attente();if(a)session().repars={m:a.depart,id:a.c.p.id};shift('pause')}
 function waitingView(){
  const r=plan(),a=attente()
- if(!a)return '<h2 class="nom">Plus de créneau aujourd’hui</h2><p class="doux">'+(r?.missed.length||0)+' point(s) restent à faire'+(r?.missed.length?' · '+esc(r.calc[r.missed[0].p.id].cause.toLowerCase()):'')+'.</p><div class="cmd"><button class="plein" onclick="joursSuivants()">Trouver une autre date</button><button class="calme" onclick="endShift()">Finir ici</button></div>'
- const vraie=a.libre>=PAUSE_MIN,n=opportunites()
- return '<p class="trajet">Rien d’ouvert avant '+hm(a.c.m)+'</p><h2 class="nom">'+(vraie?dureeTexte(a.libre)+' de libre':'Prochain départ à '+hm(a.depart))+'</h2><p class="doux">'+(vraie?'C’est le bon moment pour une pause. ':'')+'Repars à '+hm(a.depart)+' pour '+esc(a.c.p.name)+'.</p><div class="cmd">'+(vraie?'<button class="plein" onclick="prendrePause()">Prendre ma pause</button>':'')+(n.length?'<button class="calme" onclick="proches=opportunites();voirProches()">Avancer '+n.length+' arrêt'+(n.length>1?'s':'')+' proche'+(n.length>1?'s':'')+'</button>':'')+'<button class="calme" onclick="endShift()">Finir ici</button></div>'+suite(0)
+ if(!a)return '<h2 class="nom">Plus de créneau aujourd’hui</h2><p class="doux">'+(r?.missed.length||0)+' point(s) restent à faire'+(r?.missed.length?' · '+esc(r.calc[r.missed[0].p.id].cause.toLowerCase()):'')+'.</p><div class="cmd"><button class="plein" onclick="joursSuivants()">Trouver une autre date</button>'+boutonAvance()+'<button class="calme" onclick="endShift()">Finir ici</button></div>'
+ const vraie=a.libre>=PAUSE_MIN,avance=boutonAvance('plein'),n=avance?[]:opportunites()
+ return '<p class="trajet">Rien d’ouvert avant '+hm(a.c.m)+'</p><h2 class="nom">'+(vraie?dureeTexte(a.libre)+' de libre':'Prochain départ à '+hm(a.depart))+'</h2><p class="doux">'+(vraie?avance?'Avance sur la suite, ou prends ta pause. ':'C’est le bon moment pour une pause. ':'')+'Repars à '+hm(a.depart)+' pour '+esc(a.c.p.name)+'.</p><div class="cmd">'+avance+(vraie?'<button class="'+(avance?'doublee':'plein')+'" onclick="prendrePause()">Prendre ma pause</button>':'')+(n.length?'<button class="calme" onclick="proches=opportunites();voirProches()">Avancer '+n.length+' arrêt'+(n.length>1?'s':'')+' proche'+(n.length>1?'s':'')+'</button>':'')+'<button class="calme" onclick="endShift()">Finir ici</button></div>'+suite(0)
 }
 // Les prochains arrêts, sous l'arrêt en cours. Le rond valide directement.
 function suite(depuis){
@@ -204,8 +204,8 @@ function shift(state){
 // Attendre la première position, au plus une douzaine de secondes.
 function quandPret(f){if(session().state!=='on')return;if(locating())setTimeout(()=>quandPret(f),600);else f()}
 // Un point avancé depuis un autre jour et finalement non fait retrouve sa date d'origine.
-function rendreEmprunts(){
- for(const p of pts)if(p.day===shiftDay&&p.status==='À faire'&&p.avance&&p.plannedDay!=null){const d=p.plannedDay;p.day=d;delete p.plannedDay;delete p.avance;log(p,'Rendu à '+days[d],shiftDay)}
+function rendreEmprunts(ok=()=>true){
+ for(const p of pts)if(ok(p)&&p.day===shiftDay&&p.status==='À faire'&&p.avance&&p.plannedDay!=null){const d=p.plannedDay;p.day=d;delete p.plannedDay;delete p.avance;log(p,'Rendu à '+days[d],shiftDay)}
 }
 // Shift oublié : ouvert sur une date de travail déjà passée.
 function oublie(){const s=session();return db.activeDay!=null&&s.state==='on'&&(s.date||dateTravail(s.start))<dateTravail()}
@@ -456,12 +456,12 @@ function home(a,p,n){
  if(locating())html='<div role="status"><div class="spinner"></div><h2 class="nom">Calcul du premier arrêt…</h2><p class="doux">Recherche de ta position</p></div>'
  else if(running&&p){
   const ici=surPlace(p)
-  html=poignee()+'<div class="bandeau'+(ici?' ici':'')+'" id="tripStart" data-ici="'+ici+'">'+tripSummary(p)+'</div>'+bandeauIci()+bandeauProche()+brief(p,ici)+suite(1)
+  html=poignee()+'<div class="bandeau'+(ici?' ici':'')+'" id="tripStart" data-ici="'+ici+'">'+tripSummary(p)+'</div>'+bandeauIci()+(bandeauAvance()||bandeauProche())+brief(p,ici)+suite(1)
  }
  else if(running&&waiting().length)html=bandeauIci()+waitingView()
  else{
   const reste=a.filter(x=>x.status==='À faire').length,q=pause&&s.repars&&point(s.repars.id)
-  html='<h2 class="nom">'+(pause?'En pause':running?'Tournée parcourue':'Shift terminé')+'</h2><p class="doux">'+(q?'Repars à '+hm(s.repars.m)+' pour '+esc(q.name)+'.':reste?reste+' arrêt'+(reste>1?'s':'')+' à faire':'Tout est traité.')+'</p>'+bandeauVersion()+'<div class="cmd">'+(running||pause?(running?'':'<button class="depart" onclick="shift(\'on\')">'+LECTURE+'<span>Reprendre le shift</span></button>')+(pause?boutonRestes():'<button class="calme" onclick="go(day,2)">Voir le récap</button>')+'<button class="calme" onclick="endShift()">Terminer le shift</button>'
+  html='<h2 class="nom">'+(pause?'En pause':running?'Tournée parcourue':'Shift terminé')+'</h2><p class="doux">'+(q?'Repars à '+hm(s.repars.m)+' pour '+esc(q.name)+'.':reste?reste+' arrêt'+(reste>1?'s':'')+' à faire':'Tout est traité.')+'</p>'+bandeauVersion()+'<div class="cmd">'+(running||pause?(running?'':'<button class="depart" onclick="shift(\'on\')">'+LECTURE+'<span>Reprendre le shift</span></button>')+boutonAvance()+(pause?boutonRestes():'<button class="calme" onclick="go(day,2)">Voir le récap</button>')+'<button class="calme" onclick="endShift()">Terminer le shift</button>'
    // Shift terminé : la suite logique est la journée d'après, reprendre n'est plus qu'un recours.
    :(jourSuivant(shiftDay)>0?'<button class="depart" onclick="ouvrirJour('+jourSuivant(shiftDay)+')"><span>Préparer '+nomJour(jourSuivant(shiftDay))+'</span></button><button class="calme" onclick="go(day,2)">Voir le récap</button>':'<button class="depart" onclick="go(day,2)"><span>Voir le récap</span></button>')+'<button class="calme petit" onclick="shift(\'on\')">Reprendre le shift de '+nomJour(shiftDay)+'</button><button class="calme petit" onclick="pickDay()">Changer de journée</button>')+'</div>'
  }

@@ -2,6 +2,13 @@
 
 Format : date, ce qui change pour l'utilisateur, notes techniques, migration éventuelle.
 
+## 30 décembre 2026 — prendre de l'avance
+
+- Un long trou dans la journée ou une pause : l'app propose les points de demain ouverts maintenant, dans l'ordre, avec les heures de passage.
+- En pause, choix du départ (maintenant, 10, 20, 30 min, 1 h…) et des points à garder pour demain.
+- La tournée d'aujourd'hui passe toujours en premier. Un point avancé et non fait retourne à sa date.
+- Technique : `avance.js` ; champs `avance` et `plannedDay` déjà connus de la version précédente.
+
 ## 30 décembre 2026 — la ligne suit les routes
 
 - Le trajet affiché suit les vraies rues partout, dans Liège comme ailleurs : fini le trait droit à travers champs.

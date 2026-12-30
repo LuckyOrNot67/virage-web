@@ -193,6 +193,25 @@ await Promise.all([
     const p = await open(T10); await start(p); await p.evaluate(() => { validatePoint(11); document.querySelector('[value="Panier"]').checked = true; $('withNote').requestSubmit() })
     return p.evaluate(() => { go(1, 2); return /fait en partie, reste : panier/.test($('report').innerText) && !/avance|Ordre|recalcul/i.test($('report').innerText) })
   }),
+  check('Trou de trois heures : points de demain avancés pendant la pause, rien d’aujourd’hui perdu', async () => {
+    const p = await open('2026-12-30T13:30:00+01:00', { xy: [50.6421, 5.5684] })
+    await p.evaluate(() => { for (const q of pts) if (q.day < 2 || q.day === 2 && ![42, 43, 210].includes(q.id)) q.status = 'Validé'; for (const id of [42, 43]) point(id).hours = '18h–02h'; save(); render() })
+    await start(p); if (!/de libre · avancer/.test(await p.innerText('#view'))) return 'pas proposé'
+    await p.evaluate(() => shift('pause')); await p.click('text=/^Avancer/'); await p.click('text=/^20 min/')
+    const garde = await p.evaluate(() => { const id = calculerAvance(20, AVANCE.sans).etapes[0].id; basculerAvance(id); return id })
+    await p.click('text=/^Préparer/'); if (!/Repars à 1[34]:/.test(await p.innerText('#view'))) return 'départ'
+    if (await p.evaluate(id => point(id).day !== 4 || pts.filter(q => q.avance).length < 2, garde)) return 'choix'
+    await p.clock.fastForward(20 * 60000); await p.click('.depart'); await p.clock.runFor(3000)
+    if (await p.evaluate(() => { const r = plan(), h = id => r.result.find(c => c.p.id === id); return !r.result[0].p.avance || r.missed.length || h(210).m > 1080 || !h(42) || !h(43) })) return 'suite'
+    const fait = await p.evaluate(() => pending()[0].id); await validate(p, fait)
+    return p.evaluate(fait => { shift('end'); return point(fait).day === 2 && point(fait).plannedDay === 4 && !pts.some(q => q.avance) && pts.filter(q => q.day === 4 && q.status === 'À faire').length === 9 || 'fin' }, fait)
+  }),
+  check('Prendre de l’avance : tout remettre à demain, et rien de proposé si la journée est pleine', async () => {
+    const p = await open(T10); await start(p); if (await p.evaluate(() => { const a = calculerAvance(); return a.etapes.some(e => e.passage > a.depart + 1440) || pts.some(q => q.avance) })) return 'plein'
+    const q = await open('2026-12-30T14:00:00+01:00', { xy: [50.6421, 5.5684] }); await q.evaluate(() => { for (const x of pts) if (x.day <= 2) x.status = 'Validé'; save(); render() })
+    await start(q); await q.click('text=/^Avancer/'); await q.click('text=Ajouter à ma suite'); const n = await q.evaluate(() => pts.filter(x => x.avance).length)
+    return n > 2 && await q.evaluate(() => { voirAvance(); for (const e of [...calculerAvance(0, AVANCE.sans).etapes]) AVANCE.sans.add(e.id); for (const x of avancables()) AVANCE.sans.add(x.id); lancerAvance(); return !pts.some(x => x.avance) && pts.filter(x => x.day === 4 && x.status === 'À faire').length === 10 && !pts.some(x => x.day === 4 && x.plannedDay != null) }) || n
+  }),
   check('Point de demain à côté : proposé, puis fait maintenant et compté aujourd’hui', async () => {
     const p = await open('2026-12-29T16:30:00+01:00', { xy: [50.6421, 5.5684] }); await start(p)
     // Fin d'après-midi réaliste : il ne reste que quelques arrêts, donc du temps pour un voisin.

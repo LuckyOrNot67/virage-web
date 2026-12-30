@@ -207,3 +207,5 @@ input,textarea,select{background:var(--creux);color:var(--encre);border-color:va
 .tabs small{display:block;font-size:11.5px;font-weight:500;line-height:1.2}
 .pose .depart~.calme{width:100%;min-height:44px;margin-top:6px}
 .monde{position:absolute;inset:0;overflow:hidden;pointer-events:none}.monde canvas{position:absolute;left:0;top:0}
+#listeAvance{max-height:36vh}#listeAvance .cale{margin:0;padding:8px 0 8px 34px;border-bottom:1px solid var(--segment)}
+#modal .puces+.sheetPlace{margin-top:0}

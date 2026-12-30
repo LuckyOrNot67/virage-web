@@ -179,7 +179,8 @@ function simuler(S,ordre){
  const faits=r.etapes.length
  for(const id of S.regles?.dernier||[])if(rang.has(id))cout+=80*(faits-1-rang.get(id)>0?1:0)+(faits-1-rang.get(id))*4
  for(const [a,b] of S.regles?.avant||[])if(rang.has(a)&&rang.has(b)&&rang.get(a)>rang.get(b))cout+=300
- r.cout=cout+r.manques.length*600+(t-S.depart)+r.attente*.3+(r.trajet+r.retourVoiture)*.7+r.parkings*5
+ // Un point avancé depuis un autre jour passe après ceux d'aujourd'hui : il pourra toujours se faire à sa date.
+ r.cout=cout+r.manques.reduce((t,id)=>t+(par.get(id).avance?200:600),0)+(t-S.depart)+r.attente*.3+(r.trajet+r.retourVoiture)*.7+r.parkings*5
  return r
 }
 

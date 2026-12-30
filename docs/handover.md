@@ -29,6 +29,8 @@ Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque 
 
 ## Prochaine étape
 
+« Prendre de l'avance » (`avance.js`) ajouté le 30 décembre 2026 : remplit un trou avec les points des jours suivants. Pas encore en ligne sur Virage Test.
+
 Position et gestes de la carte revus le 30 décembre 2026 : `poserEcran()` garde le même canvas entre deux écrans (ne jamais le recréer, Safari peut couper le geste en cours), `maPosition()` est la seule source du point bleu. Le défaut de geste signalé sur iPhone a été reproduit en supprimant une fin de geste (doigt « fantôme » dans `doigts`), puis corrigé : à confirmer sur le téléphone. En ligne sur Virage Test.
 
 Carte du monde (OpenFreeMap, gratuite, sans clé ni limite, sans garantie de service) branchée le 30 décembre 2026 sous le trajet dessiné par l'app. `carte.js` reste le secours hors ligne et la source du tracé par les rues : `rues.js` complète partout le réseau avec les routes des tuiles (contrôle : écart médian 0,3 m, 95 % sous 2 m). Sans réseau, les grandes routes embarquées servent de secours. En ligne sur Virage Test. Ce tracé n'est qu'un dessin : les durées viennent toujours de `trajets.js`. La zone regardée est demandée à OpenFreeMap, comme pour toute carte en ligne.
