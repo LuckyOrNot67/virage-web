@@ -240,6 +240,10 @@ function bougerCarte(e){
  doigts.set(e.pointerId,[e.clientX,e.clientY]);repeindre()
 }
 for(const t of ['pointerdown','pointermove','pointerup','pointercancel'])document.addEventListener(t,bougerCarte)
+// L'iPhone perd parfois la fin d'un geste : un doigt « fantôme » faisait zoomer au lieu de glisser. Plus aucun doigt à l'écran : tout est oublié.
+for(const t of ['touchend','touchcancel'])document.addEventListener(t,e=>{if(!e.touches.length&&doigts.size){doigts.clear();repeindre()}},{passive:true})
+// Pincer avec un doigt sur la feuille agrandissait toute la page : sur l'écran de la carte, seule la carte zoome.
+document.addEventListener('gesturestart',e=>{if($('fond')&&!modal.open)e.preventDefault()},{passive:false})
 document.addEventListener('wheel',e=>{if(e.target.id!=='fond')return;e.preventDefault();arreter();zoomer(e.target,Math.exp(-e.deltaY*.002),e.clientX,e.clientY);repeindre()},{passive:false})
 // Un toucher ramène la vue ; un autre alterne entre ma position et tout le trajet.
 function recentrer(){

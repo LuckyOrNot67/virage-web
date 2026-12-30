@@ -29,7 +29,7 @@ Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque 
 
 ## Prochaine étape
 
-Position et gestes de la carte revus le 30 décembre 2026 : `poserEcran()` garde le même canvas entre deux écrans (ne jamais le recréer, Safari peut couper le geste en cours), `maPosition()` est la seule source du point bleu. Le défaut de déplacement signalé sur iPhone n'a pas été reproduit dans Chromium : à confirmer sur le téléphone. Pas encore en ligne sur Virage Test.
+Position et gestes de la carte revus le 30 décembre 2026 : `poserEcran()` garde le même canvas entre deux écrans (ne jamais le recréer, Safari peut couper le geste en cours), `maPosition()` est la seule source du point bleu. Le défaut de geste signalé sur iPhone a été reproduit en supprimant une fin de geste (doigt « fantôme » dans `doigts`), puis corrigé : à confirmer sur le téléphone. En ligne sur Virage Test.
 
 Carte du monde (OpenFreeMap, gratuite, sans clé ni limite, sans garantie de service) branchée le 30 décembre 2026 sous le trajet dessiné par l'app. `carte.js` reste le secours hors ligne et la source du tracé par les rues : hors de la région de Liège, le tracé est un trait direct. La zone regardée est demandée à OpenFreeMap, comme pour toute carte en ligne.
 

@@ -4,6 +4,7 @@ Format : date, ce qui change pour l'utilisateur, notes techniques, migration év
 
 ## 30 décembre 2026 — se voir sur la carte
 
+- Glisser et zoomer : après une fin de geste perdue par l'iPhone, la carte croyait un doigt encore posé, zoomait toute seule et pinçait mal. Corrigé.
 - Déplacement de la carte : un redessin de l'écran ne remplace plus la carte sous le doigt, l'élan suit la vitesse réelle.
 - Pendant le shift, le point bleu est la vraie position du téléphone, avec sa précision ; il glisse en marchant et devient gris si le signal date. Avant, l'adresse du dernier arrêt pouvait en tenir lieu.
 - La carte reste centrée sur soi quand le prochain arrêt est loin. Le viseur alterne entre soi et le trajet, et dit pourquoi si la position manque.

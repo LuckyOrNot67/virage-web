@@ -404,6 +404,17 @@ await Promise.all([
     const q = await open(T10, { gps: false }); await start(q); const sans = await q.evaluate(() => { const m = maPosition(); recentrer(); return m === null && /Position bloquée/.test($('toast').textContent) })
     return avant === ',,0' && vu === '50.6451,5.5734' && garde && pause === null && sans || [avant, vu, garde, pause, sans].join(' | ')
   }),
+  check('Carte : une fin de geste perdue ne dérègle ni le glissement ni le zoom', async () => {
+    const p = await open(T10); await start(p)
+    return p.evaluate(() => {
+      const c = $('fond'), ev = (type, id, x, y, isPrimary) => { const e = new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, isPrimary, bubbles: true }); c.dispatchEvent(e) }
+      c.setPointerCapture = () => {}
+      ev('pointerdown', 1, 100, 100, true); ev('pointermove', 1, 120, 120, true) // aucune fin reçue
+      const z = c.echelle; ev('pointerdown', 2, 200, 150, true); const x = vueCarte.x
+      ev('pointermove', 2, 240, 150, true); const bien = Math.abs((x - vueCarte.x) * z - 40) < .5 && c.echelle === z
+      document.dispatchEvent(new TouchEvent('touchend', { touches: [] })); return bien && !doigts.size || [(x - vueCarte.x) * z, c.echelle / z, doigts.size].join()
+    })
+  }),
   check('Carte : pincer garde l’endroit sous les doigts, deux touches agrandissent, partout', async () => {
     const p = await open(T10); await start(p)
     for (const onglet of [0, 1]) {
