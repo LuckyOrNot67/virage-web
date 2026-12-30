@@ -5,7 +5,10 @@ const KX=Math.cos(50.63*Math.PI/180),THEMES={
  clair:{sol:'#e3e7ed',bati:'#d6dce4',mur:'#a9b4c2',toit:'#c3ccd7',vert:'#bcd9b2',eau:'#9cc5e4',rive:'#7fb0d3',rail:'#aab4c0',rue:'#ffffff',bord:'#b3bdc9',trait:'#2a5bd0',plus:'#17223a',fait:'#8390a3',lisere:'#ffffff',texte:'#3f4c63',contour:'#ffffffd0',ombre:'#17223840'},
  sombre:{sol:'#181f2a',bati:'#1f2835',mur:'#0f141c',toit:'#2e3949',vert:'#203d30',eau:'#173f5f',rive:'#0f2f49',rail:'#354050',rue:'#434f63',bord:'#121821',trait:'#86abff',plus:'#e3eaf5',fait:'#6f7d92',lisere:'#0f141c',texte:'#b4c0d2',contour:'#0f141cd0',ombre:'#00000080'}}
 let COULEURS=THEMES.clair
-const surCarte=xy=>[(xy[1]-CARTE.o[0])*1e5*KX,(CARTE.o[1]-xy[0])*1e5]
+// Même projection que les cartes du web (Mercator) : le trajet tombe juste sur la carte du monde.
+const UNITE=1e5*KX,mercator=lat=>Math.log(Math.tan(Math.PI/4+lat*Math.PI/360))*180/Math.PI*UNITE,HAUT=mercator(CARTE.o[1]),versY=y=>HAUT-mercator(CARTE.o[1]-y/1e5)
+const surCarte=xy=>[(xy[1]-CARTE.o[0])*UNITE,HAUT-mercator(xy[0])]
+const surTerre=(x,y)=>[Math.atan(Math.sinh((HAUT-y)/UNITE*Math.PI/180))*180/Math.PI,CARTE.o[0]+x/UNITE]
 function decoder(t){
  const A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',l=[];let x=0,y=0,i=0
  const lire=()=>{let v=0,m=1,b;do{b=A.indexOf(t[i++]);v+=(b%32)*m;m*=32}while(b>=32);return v%2?-(v+1)/2:v/2}
@@ -14,12 +17,12 @@ function decoder(t){
 }
 function preparerFond(){
  if(FOND.rues)return
- const trace=(c,l,ferme)=>{l.forEach((p,i)=>i?c.lineTo(p[0]*KX,p[1]):c.moveTo(p[0]*KX,p[1]));if(ferme)c.closePath()}
+ const trace=(c,l,ferme)=>{l.forEach((p,i)=>i?c.lineTo(p[0]*KX,versY(p[1])):c.moveTo(p[0]*KX,versY(p[1])));if(ferme)c.closePath()}
  const surface=t=>{const c=new Path2D();for(const f of t.split('|'))for(const a of f.split(' '))trace(c,decoder(a),true);return c}
  FOND.bati=surface(CARTE.bati);FOND.batiments=surface(CARTE.batiments);FOND.rail=new Path2D();for(const m of CARTE.rail.split(' '))trace(FOND.rail,decoder(m));FOND.vert=surface(CARTE.vert);FOND.eau=surface(CARTE.eau);FOND.vertLoin=surface(CARTE.vertLoin);FOND.eauLoin=surface(CARTE.eauLoin)
  // Réseau des rues : les carrefours partagés relient les morceaux entre eux.
  const index=new Map(),noeuds=[],liens=[]
- const noeud=p=>{const k=p[0]*100000+p[1];let i=index.get(k);if(i===undefined){i=noeuds.length;index.set(k,i);noeuds.push([p[0]*KX,p[1]]);liens.push([])}return i}
+ const noeud=p=>{const k=p[0]*100000+p[1];let i=index.get(k);if(i===undefined){i=noeuds.length;index.set(k,i);noeuds.push([p[0]*KX,versY(p[1])]);liens.push([])}return i}
  FOND.rues=CARTE.rues.map((t,n)=>{const c=new Path2D();for(const m of t.split(' ')){const l=decoder(m);trace(c,l);let a=noeud(l[0]);for(const p of l.slice(1)){const b=noeud(p),d=Math.hypot(noeuds[a][0]-noeuds[b][0],noeuds[a][1]-noeuds[b][1]);liens[a].push([b,d,n]);liens[b].push([a,d,n]);a=b}}return c})
  // Seul le plus grand morceau relié sert aux tracés : pas de cul-de-sac isolé.
  const groupe=new Int32Array(noeuds.length);let g=0,mieux=0,taille=0
@@ -32,7 +35,10 @@ function chemin(de,vers,pied){
  const cle=[...de,...vers].map(v=>v.toFixed(4)).join()+!!pied;if(cheminsConnus.has(cle))return cheminsConnus.get(cle)
  const a=surCarte(de),b=surCarte(vers),N=FOND.noeuds
  const proche=p=>{let m=-1,d=1e9;for(const i of FOND.utile){const e=Math.hypot(N[i][0]-p[0],N[i][1]-p[1]);if(e<d){d=e;m=i}}return m}
- const i=proche(a),j=proche(b),cout=new Map([[i,0]]),avant=new Map(),vus=new Set(),tas=[[0,i]],V=pied?1:VITESSES[0]
+ const i=proche(a),j=proche(b)
+ // Hors de la région embarquée, les rues ne sont pas connues : trait direct, sans inventer de chemin.
+ if([[i,a],[j,b]].some(([n,p])=>Math.hypot(N[n][0]-p[0],N[n][1]-p[1])>2500)){cheminsConnus.set(cle,[a,b]);return [a,b]}
+ const cout=new Map([[i,0]]),avant=new Map(),vus=new Set(),tas=[[0,i]],V=pied?1:VITESSES[0]
  const pousser=x=>{let k=tas.push(x)-1;while(k){const h=k-1>>1;if(tas[h][0]<=x[0])break;tas[k]=tas[h];k=h}tas[k]=x}
  const tirer=()=>{const r=tas[0],x=tas.pop();if(tas.length){let k=0;for(;;){let f=2*k+1;if(f>=tas.length)break;if(f+1<tas.length&&tas[f+1][0]<tas[f][0])f++;if(tas[f][0]>=x[0])break;tas[k]=tas[f];k=f}tas[k]=x}return r}
  while(tas.length){
@@ -105,28 +111,29 @@ function peindreCarte(){
  if(!tout&&reperes.some(p=>(p[0]-cx)*z+w/2>w-100&&(p[1]-cy)*z+h/2<125))[z,cx,cy]=caler(104,haut)
  if(vueCarte){fixe??={z,cx,cy};z=fixe.z*vueCarte.z;cx=fixe.cx+vueCarte.x;cy=fixe.cy+vueCarte.y}else fixe=null
  const demande=z
- // Rester sur la carte : jamais de vide au bord.
- const [bx0,by0,bx1,by1]=CARTE.b,LX=bx0*KX,LW=(bx1-bx0)*KX,LH=by1-by0;z=Math.min(ZOOM_MAX,Math.max(z,w/LW,vh/LH));cx=Math.max(LX+w/2/z,Math.min(LX+LW-w/2/z,cx));cy=Math.max(by0+h/2/z,Math.min(by1-(vh-h/2)/z,cy))
+ // Rester sur la carte, le monde entier ou la région embarquée : jamais de vide au bord.
+ const monde=MONDE.visible,[bx0,by0,bx1,by1]=monde?[(-180-CARTE.o[0])*1e5,HAUT-mercator(84),(180-CARTE.o[0])*1e5,HAUT-mercator(-84)]:[CARTE.b[0],versY(CARTE.b[1]),CARTE.b[2],versY(CARTE.b[3])],LX=bx0*KX,LW=(bx1-bx0)*KX,LH=by1-by0,bh=monde?h:vh;z=Math.min(monde?ZOOM_MONDE:ZOOM_MAX,Math.max(z,w/LW,bh/LH));cx=Math.max(LX+w/2/z,Math.min(LX+LW-w/2/z,cx));cy=Math.max(by0+h/2/z,Math.min(by1-(bh-h/2)/z,cy))
  if(vueCarte){vueCarte.x=cx-fixe.cx;vueCarte.y=cy-fixe.cy;if(z!==demande)vueCarte.z=z/fixe.z}
  c.echelle=z
+ const [lat,lon]=surTerre(cx,cy);poserMonde(c,w,h,lon,lat,Math.log2(360*UNITE*z/512))
  const pw=Math.round(w*k),ph=Math.round(h*k);if(c.width!==pw)c.width=pw;if(c.height!==ph)c.height=ph
- const g=c.getContext('2d'),X=p=>(p[0]-cx)*z+w/2,Y=p=>(p[1]-cy)*z+h/2,D=decor(w,h,k,z,cx,cy,geste),r=z/D.z
- g.setTransform(k,0,0,k,0,0);g.fillStyle=C.sol;g.fillRect(0,0,w,h)
- g.drawImage(D.c,w/2+(D.cx-cx)*z-D.W*r/2,h/2+(D.cy-cy)*z-D.H*r/2,D.W*r,D.H*r)
+ const g=c.getContext('2d'),X=p=>(p[0]-cx)*z+w/2,Y=p=>(p[1]-cy)*z+h/2,D=monde?null:decor(w,h,k,z,cx,cy,geste),r=z/(D?.z||z)
+ g.setTransform(k,0,0,k,0,0);g.clearRect(0,0,w,h)
+ if(D){g.fillStyle=C.sol;g.fillRect(0,0,w,h);g.drawImage(D.c,w/2+(D.cx-cx)*z-D.W*r/2,h/2+(D.cy-cy)*z-D.H*r/2,D.W*r,D.H*r)}
  g.lineCap=g.lineJoin='round';g.textAlign='center';g.textBaseline='middle'
  const police=(t,n=600)=>g.font=n+' '+t+'px -apple-system,system-ui,sans-serif'
  const occupe=[...E.arrets.map(a=>surCarte(a.xy)),...(E.moi?[surCarte(E.moi)]:[])].map(p=>[X(p)-20,Y(p)-32,40,44]);occupe.push([0,0,tout?215:130,64]);if(!tout)occupe.push([w-84,0,84,84])
  for(const t of traits)t.l.forEach((p,i)=>{const q=t.l[i+1]||p,n=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])*z/16)||1;for(let j=0;j<n;j++)occupe.push([X(p)+(X(q)-X(p))*j/n-7,Y(p)+(Y(q)-Y(p))*j/n-7,14,14])})
  const libre=b=>b[0]>4&&b[0]+b[2]<w-4&&b[1]>4&&b[1]+b[3]<vh-8&&!occupe.some(o=>o[0]<b[0]+b[2]&&b[0]<o[0]+o[2]&&o[1]<b[1]+b[3]&&b[1]<o[1]+o[3])
  const ecrire=nom=>{g.lineWidth=3;g.strokeStyle=C.contour;g.strokeText(nom,0,0);g.fillStyle=C.texte;g.fillText(nom,0,0)}
- for(const [x,y,rang,nom] of [...CARTE.lieux].sort((a,b)=>a[2]-b[2])){
+ if(!monde)for(const [x,y,rang,nom] of [...CARTE.lieux].sort((a,b)=>a[2]-b[2])){
   if(rang===2&&z<.07)continue
-  const px=X([x*KX]),py=Y([0,y]);police(rang?13:15);const t=g.measureText(nom).width+10,b=[px-t/2,py-10,t,20]
+  const px=X([x*KX]),py=Y([0,versY(y)]);police(rang?13:15);const t=g.measureText(nom).width+10,b=[px-t/2,py-10,t,20]
   if(!libre(b))continue
   occupe.push(b);g.save();g.translate(px,py);ecrire(nom);g.restore()
  }
- if(z>.11&&!geste)for(const [x,y,a,long,nom] of CARTE.noms){
-  const px=X([x*KX]),py=Y([0,y]);if(px<0||py<0||px>w||py>h)continue
+ if(!monde&&z>.11&&!geste)for(const [x,y,a,long,nom] of CARTE.noms){
+  const px=X([x*KX]),py=Y([0,versY(y)]);if(px<0||py<0||px>w||py>h)continue
   police(11,500);const t=g.measureText(nom).width,b=[px-Math.abs(Math.cos(a))*t/2-5,py-Math.abs(Math.sin(a))*t/2-6,Math.abs(Math.cos(a))*t+10,Math.abs(Math.sin(a))*t+12]
   if(long*z<t*.8||!libre(b))continue
   occupe.push(b);g.save();g.translate(px,py);g.rotate(a);ecrire(nom);g.restore()
@@ -166,13 +173,13 @@ function fleches(g,l,X,Y,C){
  }
 }
 // Gestes d'une carte habituelle : glisser avec élan, pincer sous les doigts, toucher deux fois pour agrandir.
-const doigts=new Map(),ZOOM_MAX=1.6
+const doigts=new Map(),ZOOM_MAX=1.6,ZOOM_MONDE=5
 let elan=0
 const repeindre=()=>{cancelAnimationFrame(repeindre.image);repeindre.image=requestAnimationFrame(peindreCarte)}
 function deplacer(c,dx,dy){const v=vueCarte??={x:0,y:0,z:1};v.x-=dx/c.echelle;v.y-=dy/c.echelle;if($('recentrer'))$('recentrer').hidden=false}
 // Le point sous les doigts reste sous les doigts.
 function zoomer(c,f,x,y){
- const v=vueCarte??={x:0,y:0,z:1},b=c.getBoundingClientRect(),z=c.echelle,n=Math.min(ZOOM_MAX,Math.max(z*f,b.width/((CARTE.b[2]-CARTE.b[0])*KX)));f=n/z
+ const v=vueCarte??={x:0,y:0,z:1},b=c.getBoundingClientRect(),z=c.echelle,n=Math.min(MONDE.visible?ZOOM_MONDE:ZOOM_MAX,Math.max(z*f,(MONDE.visible?Math.max(b.width/360,b.height/300):b.width)/(MONDE.visible?UNITE:(CARTE.b[2]-CARTE.b[0])*KX)));f=n/z
  v.x+=(x-b.left-b.width/2)*(1/z-1/n);v.y+=(y-b.top-b.height/2)*(1/z-1/n);v.z*=f;c.echelle=n;if($('recentrer'))$('recentrer').hidden=false
 }
 function arreter(){cancelAnimationFrame(elan);elan=0}
@@ -214,4 +221,4 @@ document.addEventListener('pointermove',e=>{if(tireFeuille!==null){const d=e.cli
 document.addEventListener('pointerup',e=>{if(tireFeuille===null)return;const d=e.clientY-tireFeuille;tireFeuille=null;poserFeuille(Math.abs(d)<8?!feuilleBasse:d>30?true:d<-30?false:feuilleBasse)})
 document.addEventListener('pointercancel',()=>{if(tireFeuille!==null){tireFeuille=null;poserFeuille(feuilleBasse)}})
 document.addEventListener('click',e=>{if(e.target.className==='poignee'&&e.detail===0)poserFeuille(!feuilleBasse)})
-const fondCarte=(dessus='')=>'<div class="fondZone"><canvas id="fond" aria-hidden="true"></canvas>'+dessus+'<button id="recentrer" class="flottant" aria-label="Recentrer la carte" '+(vueCarte||etape?'':'hidden')+' onclick="recentrer()">'+I('gps')+'</button><a class="source" target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></div>'
+const fondCarte=(dessus='')=>'<div class="fondZone"><canvas id="fond" aria-hidden="true"></canvas>'+dessus+'<button id="recentrer" class="flottant" aria-label="Recentrer la carte" '+(vueCarte||etape?'':'hidden')+' onclick="recentrer()">'+I('gps')+'</button><a class="source" target="_blank" rel="noopener" href="https://openfreemap.org">OpenFreeMap © OpenMapTiles © OpenStreetMap</a></div>'

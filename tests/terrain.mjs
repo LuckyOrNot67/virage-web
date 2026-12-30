@@ -23,7 +23,7 @@ const browser = await chromium.launch()
 
 async function open(time, { gps = true, saved, ia, xy = [50.6451, 5.5734] } = {}) {
   const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-BE', timezoneId: 'Europe/Brussels' })
-  await c.route(/geoservices|openstreetmap/, r => r.abort())
+  await c.route(/geoservices|openstreetmap|openfreemap/, r => r.abort())
   await c.addInitScript(({ gps, xy }) => {
     const pos = () => ({ coords: { latitude: xy[0], longitude: xy[1], accuracy: 10 }, timestamp: Date.now() })
     const watchPosition = (ok, ko) => { if (!gps) { setTimeout(() => ko({ code: 1 }), 50); return 0 } setTimeout(() => ok(pos()), 50); return setInterval(() => ok(pos()), 5000) }
@@ -103,6 +103,7 @@ await Promise.all([
   }),
   check('Après minuit, un bar ouvert jusqu’à 2h reste ouvert', async () => {
     const p = await open('2026-12-30T23:50:00+01:00'); await start(p); await p.clock.fastForward(35 * 60000)
+    if (await p.evaluate(() => oublie() || maintenant() < 1440)) return 'nuit mal comptée'
     return p.evaluate(() => slot(point(42), mins(clock())).wait === 0)
   }),
   check('Un arrêt fermé jusqu’au soir ne reste pas prochain arrêt', async () => {
@@ -113,6 +114,23 @@ await Promise.all([
   check('App laissée ouverte la nuit : elle passe au jour suivant', async () => {
     const p = await open('2026-12-28T23:30:00+01:00'); await p.clock.fastForward(9 * 3600000)
     return p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); render(); return shiftDay === 1 })
+  }),
+  check('Shift terminé puis minuit passé : place au jour suivant, reprise possible', async () => {
+    const o = await open('2026-12-29T17:00:00+01:00'); await start(o); await o.evaluate(() => shift('end')); const t = await o.innerText('#view')
+    if (!/Préparer mercredi/.test(t) || !/Reprendre le shift de mardi/.test(t)) return t
+    // Ancienne fin sans heure exacte, comme sur le téléphone avant cette version.
+    const saved = await o.evaluate(() => { const d = JSON.parse(JSON.stringify(db)); delete d.sessions[1].finA; return JSON.stringify(d) })
+    const p = await open('2026-12-30T01:27:00+01:00', { saved }); const v = await p.innerText('#view')
+    if (!/Mercredi 30/.test(v) || /Reprendre le shift/.test(v) || !/récap de mardi/.test(v)) return v
+    await p.evaluate(() => { shiftDay = 1; go(1, 0); shift('on') }); await p.clock.runFor(2000)
+    if (!await p.evaluate(() => shiftDay === 1 && session().state === 'on' && !oublie())) return 'reprise de mardi'
+    await p.evaluate(() => shift('end')); if (!await p.evaluate(() => shiftDay === 1)) return 'récap de mardi trop vite caché'
+    await p.clock.fastForward(61 * 60000); return p.evaluate(() => { render(); return shiftDay === 2 })
+  }),
+  check('Shift terminé dans l’après-midi : jour suivant après trois heures, aucun oubli signalé', async () => {
+    const p = await open('2026-12-29T15:00:00+01:00'); await start(p); await p.evaluate(() => shift('end')); await p.clock.fastForward(2 * 3600000)
+    if (!await p.evaluate(() => { render(); return shiftDay === 1 })) return 'trop tôt'
+    await p.clock.fastForward(61 * 60000); return p.evaluate(() => { render(); return shiftDay === 2 && day === 2 && !oublie() && db.sessions[1].state === 'end' })
   }),
   check('Relance sans réseau', async () => {
     const p = await open(T10); await p.evaluate(() => navigator.serviceWorker.ready); await p.context().setOffline(true); await p.reload(); await start(p); return (await p.innerText('#view')).includes('Valider')
@@ -386,7 +404,7 @@ await Promise.all([
         zoomer(c, 1, 150, 200); peindreCarte(); const z = c.echelle, a = monde()
         ev('pointerdown', 1, 110, 200); ev('pointerdown', 2, 190, 200); for (let i = 1; i <= 10; i++) { ev('pointermove', 1, 110 - i * 3, 200); ev('pointermove', 2, 190 + i * 3, 200) } peindreCarte()
         const b = monde(), z2 = c.echelle; ev('pointerup', 1, 80, 200); ev('pointerup', 2, 220, 200)
-        zoomDoux(c, .4, 150, 200); await att(400); return { gros: z2 / z, ecart: Math.hypot(a[0] - b[0], a[1] - b[1]) * z2, petit: $('fond').echelle / z2, bouton: !$('recentrer').hidden } }, onglet)
+        zoomDoux(c, .4, 150, 200); await att(900); return { gros: z2 / z, ecart: Math.hypot(a[0] - b[0], a[1] - b[1]) * z2, petit: $('fond').echelle / z2, bouton: !$('recentrer').hidden } }, onglet)
       if (!(r.gros > 1.5 && r.gros < 2 && r.ecart < 6 && r.petit < .7 && r.bouton)) return JSON.stringify([onglet, r])
     }
     await p.click('#recentrer'); return p.evaluate(() => !vueCarte)

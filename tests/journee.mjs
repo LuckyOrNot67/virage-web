@@ -15,7 +15,7 @@ await new Promise(r => serveur.listen(0, r))
 const url = v => `http://localhost:${serveur.address().port}/${v}/`, nav = await chromium.launch()
 async function ouvrir(v, h) {
   const c = await nav.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Europe/Brussels', serviceWorkers: 'block' })
-  await c.route(/geoservices/, r => r.abort())
+  await c.route(/geoservices|openfreemap/, r => r.abort())
   await c.addInitScript(() => { window.ICI = [50.6241, 5.5667]; const pos = () => ({ coords: { latitude: ICI[0], longitude: ICI[1], accuracy: 9 }, timestamp: Date.now() }); Object.defineProperty(navigator, 'geolocation', { value: { watchPosition: ok => { setTimeout(() => ok(pos()), 20); return setInterval(() => ok(pos()), 4000) }, clearWatch: clearInterval } }) })
   const p = await c.newPage(); p.erreurs = []; p.on('pageerror', e => p.erreurs.push(e.message))
   await p.clock.install({ time: new Date(h) }); await p.goto(url(v)); return p

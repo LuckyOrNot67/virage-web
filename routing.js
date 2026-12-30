@@ -183,7 +183,8 @@ const nomJour=d=>(days[d]||'').split(' ')[0].toLowerCase()
 // Heure de travail : jusqu'à 5h du matin, on est encore dans la journée commencée la veille.
 const DEBUT_JOUR=300
 const minute=t=>{const m=mins(t);return m<DEBUT_JOUR?m+1440:m}
-const maintenant=()=>minute(clock())
+// Avant 5h, la journée du jour même peut déjà être affichée : là, il est vraiment tôt le matin.
+const maintenant=()=>DATES[shiftDay]===dateReelle()?mins(clock()):minute(clock())
 const auMoteur=(p,d=p.day)=>{
  const h=Moteur.plages(p.hours,{jour:nomJour(d),note:p.note,prevu:p.time})
  const plages=p.until?h.plages.map(([a,b])=>[a,Math.min(b,minute(p.until))]).filter(([a,b])=>b>a):h.plages

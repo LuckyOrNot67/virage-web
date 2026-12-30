@@ -205,4 +205,5 @@ input,textarea,select{background:var(--creux);color:var(--encre);border-color:va
 .restes input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--accent)}
 .restes b,.restes small{display:block}.restes small{color:var(--doux,inherit);opacity:.75}
 .tabs small{display:block;font-size:11.5px;font-weight:500;line-height:1.2}
-.panneau .depart+.calme{width:100%;min-height:44px;margin-top:6px}
+.pose .depart~.calme{width:100%;min-height:44px;margin-top:6px}
+.monde{position:absolute;inset:0;overflow:hidden;pointer-events:none}.monde canvas{position:absolute;left:0;top:0}

@@ -25,6 +25,8 @@ Objectif : commencer quand on veut, finir le plus tôt possible, faire un maximu
 - En pause : « En pause », « Reprendre le shift », « Terminer », et l'heure du départ si la pause a été proposée. Temps effectif suspendu, puis recalcul.
 - Le chrono reste juste si l'app est fermée.
 
+Shift terminé : passer au jour suivant dès que la date change, ou trois heures après la fin, en gardant au moins une heure pour le récap. Ne plus proposer « Reprendre » en premier. La règle des 5h ne vaut que pour un shift encore ouvert.
+
 ## Statuts
 
 | Statut | Sens |

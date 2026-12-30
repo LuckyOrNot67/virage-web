@@ -5,7 +5,16 @@ const clock=()=>new Date().toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-
 // Date de travail : la nuit appartient à la journée commencée la veille, jusqu'à 5h.
 const dateTravail=(t=Date.now())=>new Date(t-5*3600000).toLocaleDateString('sv-SE',{timeZone:'Europe/Brussels'})
 const DATES=source.dates||['2026-12-28','2026-12-29','2026-12-30','','2026-12-31']
-function jourCalendaire(){const d=dateTravail(),i=DATES.indexOf(d);return i>=0?i:d>DATES.at(-1)?DATES.length-1:0}
+const dateReelle=()=>dateTravail(Date.now()+5*3600000)
+// Shift terminé : la journée suivante prend la place dès le lendemain, ou trois heures après la fin. Une heure reste toujours pour envoyer le récap.
+function journeeFinie(i){
+ const s=db.sessions?.[i],depuis=s?.finA?Date.now()-s.finA:null
+ return s?.state==='end'&&(depuis===null?dateReelle()>DATES[i]:depuis>=3*3600000||depuis>=3600000&&dateReelle()>DATES[i])
+}
+function jourCalendaire(){
+ const d=dateTravail(),i=DATES.indexOf(d),j=i>=0?i:d>DATES.at(-1)?DATES.length-1:0
+ return journeeFinie(j)&&jourSuivant(j)>0?jourSuivant(j):j
+}
 let db=chargerDb()||{points:seed.map(p=>({...p})),logs:[],tracks:[[],[],[],[]],applied:[],sessions:{}},pts=db.points,day=jourCalendaire(),page=0,watch=null,tracking=-1,timer,filter='',lastFix=null
 if(db.gpsEnabled===undefined)db.gpsEnabled=true
 const point=id=>pts.find(p=>p.id===id),list=()=>pts.filter(p=>p.day===day).sort((a,b)=>a.time.localeCompare(b.time)),pending=()=>{
@@ -177,7 +186,7 @@ function shift(state){
  let s=db.sessions[shiftDay]??={}
  const debut=state==='on'&&!s.state,reprise=state==='on'&&!!s.state
  if(state==='on'&&!s.state)db.gpsEnabled=true
- if(state==='on'){s.date=dateTravail();delete s.enRoute;delete s.repars}
+ if(state==='on'){s.date=DATES[shiftDay]===dateReelle()?dateReelle():dateTravail();delete s.enRoute;delete s.repars}
  if(state==='end')rendreEmprunts()
  s.spans??=[]
  if(s.state==='on'){
@@ -187,8 +196,8 @@ function shift(state){
  }
  if(state==='on')s.spans.push({start:clock()})
  if(s.state==='on')s.total=(s.total||0)+Date.now()-s.start
- if(state==='on'){s.start=Date.now();s.begin??=clock();delete s.end;db.activeDay=shiftDay}
- if(state==='end'){s.end=clock();delete db.activeDay}
+ if(state==='on'){s.start=Date.now();s.begin??=clock();delete s.end;delete s.finA;db.activeDay=shiftDay}
+ if(state==='end'){s.end=clock();s.finA=Date.now();delete db.activeDay}
  s.state=state;save();connect();if(state==='on')lookup(shiftDay);modal.close();go(shiftDay,0)
  if(state==='on')setTimeout(()=>quandPret(()=>{recalculer(debut?'Départ calculé depuis ta position':'Suite recalculée à la reprise',{fort:true});evenement(debut?'DEMARRAGE':'REPRISE');refreshRoute()}),60)
 }
@@ -199,7 +208,7 @@ function rendreEmprunts(){
  for(const p of pts)if(p.day===shiftDay&&p.status==='À faire'&&p.avance&&p.plannedDay!=null){const d=p.plannedDay;p.day=d;delete p.plannedDay;delete p.avance;log(p,'Rendu à '+days[d],shiftDay)}
 }
 // Shift oublié : ouvert sur une date de travail déjà passée.
-function oublie(){const s=session();return db.activeDay!=null&&s.state==='on'&&(s.date||dateTravail(s.start))!==dateTravail()}
+function oublie(){const s=session();return db.activeDay!=null&&s.state==='on'&&(s.date||dateTravail(s.start))<dateTravail()}
 function cloreOubli(t){
  const s=session(),d=new Date(t)
  s.total=(s.total||0)+Math.max(0,t-s.start)
@@ -216,6 +225,9 @@ function cloreHeure(v){
  cloreOubli(s.start+depuis*60000)
 }
 function endShift(){show('Terminer le shift ?','<p class="thin">Le chrono s’arrêtera et ton récap restera disponible. Tu pourras reprendre ce shift.</p><button class="wide primary" onclick="shift(\'end\')">Terminer maintenant</button><button class="wide" onclick="modal.close()">Annuler</button>')}
+// Le récap de la journée qui vient de se terminer reste à portée de main.
+function boutonVeille(){const d=JOURS.filter(i=>i<shiftDay).at(-1);return d!=null&&session(d).state==='end'?'<button class="calme" onclick="go('+d+',2)">Voir le récap de '+nomJour(d)+'</button>':''}
+function ouvrirJour(d){shiftDay=d;go(d,0)}
 function pickDay(){show('Choisir la tournée',JOURS.map(i=>'<button class="wide" onclick="shiftDay='+i+';modal.close();go('+i+',0)">'+days[i]+' décembre</button>').join(''))}
 function forecasts(){return liveDay()?plan()?.calc||{}:{}}
 function eta(p){if(!liveDay()){const s=session(p.day),m=s.state?null:s.prevu?.[p.id];return m!=null?hm(m):p.fixed?p.time:''}return '<span data-eta="'+p.id+'">'+p.time+'</span>'}
@@ -432,14 +444,14 @@ const panneau=(html,classe='')=>'<section class="panneau '+classe+'">'+html+'</s
 function welcome(){
  const l=list().filter(p=>p.status==='À faire'),s=session(day),h=Object.values(s.prevu||{}),jour=days[day].split(' ')
  $('view').innerHTML='<div class="home">'+fondCarte('<button class="pastille" onclick="pickDay()"><b>'+days[day]+' décembre</b>'+I('bas')+'</button>')
- +panneau('<div class="chiffres"><p><b>'+l.length+'</b>arrêt'+(l.length>1?'s':'')+'</p>'+(h.length?'<p><b>'+hm(Math.min(...h))+'</b>premier arrêt</p><p><b>'+hm(Math.ceil(s.finPrevue/15)*15)+'</b>fin estimée</p>':'')+'</div><button class="depart" onclick="shift(\'on\')">'+LECTURE+'<span>Démarrer le shift</span></button>'+boutonRestes()+bandeauVersion(),'pose')+'</div>'
+ +panneau('<div class="chiffres"><p><b>'+l.length+'</b>arrêt'+(l.length>1?'s':'')+'</p>'+(h.length?'<p><b>'+hm(Math.min(...h))+'</b>premier arrêt</p><p><b>'+hm(Math.ceil(s.finPrevue/15)*15)+'</b>fin estimée</p>':'')+'</div><button class="depart" onclick="shift(\'on\')">'+LECTURE+'<span>Démarrer le shift</span></button>'+boutonRestes()+boutonVeille()+bandeauVersion(),'pose')+'</div>'
 }
 function home(a,p,n){
  if(!pts.length){$('view').innerHTML='<div class="home">'+panneau('<h2 class="nom">Ta tournée</h2><p class="doux">Importe ton fichier JSON sur cet appareil.</p><div class="cmd"><button class="plein" onclick="$(\'tripfile\').click()">Importer ma tournée</button><input id="tripfile" type="file" hidden accept=".json,application/json" onchange="loadTrip(this.files[0])"><button class="calme" onclick="edit()">Ajouter un point</button></div>')+'</div>';return}
  if(!session().state)return welcome()
  if(oublie()){$('view').innerHTML='<div class="home">'+vueOubli()+'</div>';return}
  const s=session(),running=s.state==='on',pause=s.state==='pause',traites=a.filter(x=>x.status!=='À faire').length,reste0=a.length>traites
- const dessus='<button class="pastille" aria-label="'+traites+' arrêts traités sur '+a.length+'" onclick="go(day,3)"><b>'+traites+'</b>&nbsp;sur '+a.length+'<span id="reflexion" '+(reflexion?'':'hidden')+'>Optimisation…</span></button>'+(p||reste0||pause?maitre(traites/(a.length||1)):'')
+ const dessus='<button class="pastille" aria-label="'+traites+' arrêts traités sur '+a.length+'" onclick="go(day,3)"><b>'+traites+'</b>&nbsp;sur '+a.length+'<span id="reflexion" '+(reflexion?'':'hidden')+'>Optimisation…</span></button>'+(s.state!=='end'&&(p||reste0||pause)?maitre(traites/(a.length||1)):'')
  let html
  if(locating())html='<div role="status"><div class="spinner"></div><h2 class="nom">Calcul du premier arrêt…</h2><p class="doux">Recherche de ta position</p></div>'
  else if(running&&p){
@@ -449,7 +461,9 @@ function home(a,p,n){
  else if(running&&waiting().length)html=bandeauIci()+waitingView()
  else{
   const reste=a.filter(x=>x.status==='À faire').length,q=pause&&s.repars&&point(s.repars.id)
-  html='<h2 class="nom">'+(pause?'En pause':running?'Tournée parcourue':'Shift terminé')+'</h2><p class="doux">'+(q?'Repars à '+hm(s.repars.m)+' pour '+esc(q.name)+'.':reste?reste+' arrêt'+(reste>1?'s':'')+' à faire':'Tout est traité.')+'</p>'+bandeauVersion()+'<div class="cmd">'+(running?'':'<button class="depart" onclick="shift(\'on\')">'+LECTURE+'<span>Reprendre le shift</span></button>')+(pause?boutonRestes():'<button class="calme" onclick="go(day,2)">Voir le récap</button>')+(running||pause?'<button class="calme" onclick="endShift()">Terminer le shift</button>':'<button class="calme" onclick="pickDay()">Changer de journée</button>')+'</div>'
+  html='<h2 class="nom">'+(pause?'En pause':running?'Tournée parcourue':'Shift terminé')+'</h2><p class="doux">'+(q?'Repars à '+hm(s.repars.m)+' pour '+esc(q.name)+'.':reste?reste+' arrêt'+(reste>1?'s':'')+' à faire':'Tout est traité.')+'</p>'+bandeauVersion()+'<div class="cmd">'+(running||pause?(running?'':'<button class="depart" onclick="shift(\'on\')">'+LECTURE+'<span>Reprendre le shift</span></button>')+(pause?boutonRestes():'<button class="calme" onclick="go(day,2)">Voir le récap</button>')+'<button class="calme" onclick="endShift()">Terminer le shift</button>'
+   // Shift terminé : la suite logique est la journée d'après, reprendre n'est plus qu'un recours.
+   :(jourSuivant(shiftDay)>0?'<button class="depart" onclick="ouvrirJour('+jourSuivant(shiftDay)+')"><span>Préparer '+nomJour(jourSuivant(shiftDay))+'</span></button><button class="calme" onclick="go(day,2)">Voir le récap</button>':'<button class="depart" onclick="go(day,2)"><span>Voir le récap</span></button>')+'<button class="calme petit" onclick="shift(\'on\')">Reprendre le shift de '+nomJour(shiftDay)+'</button><button class="calme petit" onclick="pickDay()">Changer de journée</button>')+'</div>'
  }
  $('view').innerHTML='<div class="home">'+fondCarte(dessus)+panneau(html,running&&p?'arret'+(feuilleBasse?' basse':''):'')+'</div>'
 }

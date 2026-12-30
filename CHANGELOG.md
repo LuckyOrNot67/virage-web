@@ -2,6 +2,14 @@
 
 Format : date, ce qui change pour l'utilisateur, notes techniques, migration éventuelle.
 
+## 30 décembre 2026 — carte du monde et fin de shift (en ligne sur Virage Test)
+
+- Carte du monde entier, gratuite : on se déplace et on zoome partout, avec les noms de rues, de villes et de lieux. Claire et sombre.
+- Sans réseau : les zones déjà vues restent, sinon la carte embarquée de la région de Liège prend le relais.
+- Shift terminé : le bouton principal prépare le jour suivant. Reprendre le shift devient un petit bouton, avec le nom du jour.
+- Le jour suivant s'affiche seul dès que la date change, ou trois heures après la fin. Le récap de la veille reste accessible depuis l'accueil.
+- Technique : `monde.js` et `maplibre.js` (MapLibre 5.24.2, licence BSD) ajoutés, tuiles OpenFreeMap sans clé ni compte, 900 morceaux gardés au plus dans le cache `carte-monde`. Champ `finA` ajouté aux sessions. Pas de migration.
+
 ## 30 décembre 2026 — feuille de mercredi et jeudi (en ligne sur Virage Test)
 
 - Nouveau jour : jeudi 31. Les 22 arrêts de la feuille sont ajoutés : 12 mercredi, 10 jeudi. Les lignes d'un même établissement forment un seul arrêt.
