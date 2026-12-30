@@ -2,7 +2,7 @@
 
 Format : date, ce qui change pour l'utilisateur, notes techniques, migration éventuelle.
 
-## 30 décembre 2026 — feuille de mercredi et jeudi (sur la branche, pas encore en ligne)
+## 30 décembre 2026 — feuille de mercredi et jeudi (en ligne sur Virage Test)
 
 - Nouveau jour : jeudi 31. Les 22 arrêts de la feuille sont ajoutés : 12 mercredi, 10 jeudi. Les lignes d'un même établissement forment un seul arrêt.
 - Supports à poser affichés partout : OXY, HYDRO, SHOWER, et LARGE. Un support non fait se coche à la validation et apparaît dans le récap.

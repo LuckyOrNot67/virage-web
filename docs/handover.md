@@ -29,6 +29,6 @@ Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque 
 
 ## Prochaine étape
 
-Feuille des 30 et 31 décembre prête sur la branche, à mettre en ligne sur Virage Test avec son accord, hors shift. À confirmer par téléphone : horaires du 31 décembre pour tous les clubs, BE4FIT, Promosport (horaire introuvable), tennis de Rocourt, La Truffe au Pif, Rock'n Roses. Isatis : n° 11 sur la feuille, n° 111 sur leur site, 111 retenu. L'accès de Promosport est privé : ne jamais l'écrire dans le dépôt.
+Feuille des 30 et 31 décembre mise en ligne sur Virage Test le 30 décembre 2026 à 1h15, avec son accord (commit 0ebf4ef). À confirmer par téléphone : horaires du 31 décembre pour tous les clubs, BE4FIT, Promosport (horaire introuvable), tennis de Rocourt, La Truffe au Pif, Rock'n Roses. Isatis : n° 11 sur la feuille, n° 111 sur leur site, 111 retenu. L'accès de Promosport est privé : ne jamais l'écrire dans le dépôt.
 
 Position toutes les 5 secondes, règle des pauses, nouveaux écrans clair et sombre et ordre sans boucles mis en ligne sur Virage Test le 29 décembre 2026 (version 48bc255e du dépôt), avec son accord. Après un déploiement, Cloudflare sert un mélange d'ancien et de nouveau pendant une à deux minutes : attendre avant de le lui annoncer. Recueillir ses retours, puis décider avec le propriétaire quand appeler l'IA. La version de test démarre avec la tournée d'origine et le bilan du lundi : la progression du téléphone reste dans la version principale, qui n'a pas d'export.
