@@ -2,6 +2,11 @@
 
 Format : date, ce qui change pour l'utilisateur, notes techniques, migration éventuelle.
 
+## 30 décembre 2026 — avancer sans limite d'heure
+
+- La proposition vient dès la fin de tournée, même pour une courte attente et même si la journée finit plus tard. Aucun point du jour n'est perdu.
+- « Avancer des points de demain » est toujours accessible, sur l'accueil en fin de tournée et dans « Plus ».
+
 ## 30 décembre 2026 — l'app voit quand tu es en avance
 
 - Si tu vas plus vite que prévu et qu'un battement d'au moins 30 minutes apparaît, une fenêtre propose toute seule les points qui tiennent dedans. Un appui les ajoute, sans retarder la suite.

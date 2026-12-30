@@ -202,27 +202,40 @@ await Promise.all([
     await p.click('text=/^Préparer/'); if (!/Repars à 1[34]:/.test(await p.innerText('#view'))) return 'départ'
     if (await p.evaluate(id => point(id).day !== 4 || pts.filter(q => q.avance).length < 2, garde)) return 'choix'
     await p.clock.fastForward(20 * 60000); await p.click('.depart'); await p.clock.runFor(3000)
-    if (await p.evaluate(() => { const r = plan(), h = id => r.result.find(c => c.p.id === id); return !r.result[0].p.avance || r.missed.length || h(210).m > 1080 || !h(42) || !h(43) })) return 'suite'
+    if (await p.evaluate(() => { const r = plan(), h = id => r.result.find(c => c.p.id === id); return !r.result[0].p.avance || r.missed.length || !h(210) || !h(42) || !h(43) })) return 'suite'
     const fait = await p.evaluate(() => pending()[0].id); await validate(p, fait)
     return p.evaluate(fait => { shift('end'); return point(fait).day === 2 && point(fait).plannedDay === 4 && !pts.some(q => q.avance) && pts.filter(q => q.day === 4 && q.status === 'À faire').length === 9 || 'fin' }, fait)
   }),
-  check('En avance sur le plan : la proposition s’ouvre seule après une validation, sans rien retarder', async () => {
+  check('En avance sur le plan : la proposition s’ouvre seule après une validation, sans perdre un point du jour', async () => {
     const p = await open('2026-12-30T14:00:00+01:00', { xy: [50.6421, 5.5684] })
     await p.evaluate(() => { for (const q of pts) if (q.day < 2 || q.day === 2 && ![42, 43, 210].includes(q.id)) q.status = 'Validé'; for (const id of [42, 43]) point(id).hours = '18h–02h'; for (const id of [217, 242]) Object.assign(point(id), { plannedDay: 4, day: 2, avance: true }); save(); render() })
     await start(p); await p.evaluate(() => { modal.close(); for (const id of [217, 242]) conclure(id, 'Validé'); render(); toast('Validé', 242) })
     await p.clock.runFor(4000); if (await p.evaluate(() => modal.open)) return 'cache Annuler'
     await p.clock.runFor(6000); if (!await p.evaluate(() => modal.open && $('sheetTitle').textContent === 'Du temps pour avancer')) return 'pas ouverte'
     if (await p.evaluate(() => pts.some(q => q.avance))) return 'déplacé sans accord'
-    if (!/de battement avant .* à 17:00/.test(await p.innerText('#modal'))) return 'texte'
+    if (!/d’attente avant .* à 17:00/.test(await p.innerText('#modal'))) return 'texte'
     const avant = await p.evaluate(() => Object.fromEntries(plan().result.map(c => [c.p.id, c.m])))
     await p.click('text=/^Ajouter \\d point/')
-    if (!await p.evaluate(a => { const r = plan(), h = id => r.result.find(c => c.p.id === +id); return !r.missed.length && r.result[0].p.avance && Object.keys(a).every(id => h(id).m <= a[id]) }, avant)) return 'retard'
+    if (!await p.evaluate(a => { const r = plan(), h = id => r.result.find(c => c.p.id === +id); return !r.missed.length && r.result[0].p.avance && Object.keys(a).every(id => h(id) && h(id).marge >= 0) }, avant)) return 'retard'
     // Refusée : elle ne revient pas toute seule.
     const q = await open('2026-12-30T14:30:00+01:00', { xy: [50.6421, 5.5684] })
     await q.evaluate(() => { for (const x of pts) if (x.day < 2 || x.day === 2 && x.id !== 210) x.status = 'Validé'; save(); render() })
     await start(q); await q.clock.runFor(62000); if (!await q.evaluate(() => modal.open)) return 'minute'
     await q.click('text=/^Non, garder/'); await q.clock.runFor(130000)
     return q.evaluate(() => !modal.open && !pts.some(x => x.avance) && pts.filter(x => x.day === 4 && x.status === 'À faire').length === 10 || 'insiste')
+  }),
+  check('Fin de tournée, arrêt suivant pas encore ouvert : points de demain proposés, quitte à finir plus tard', async () => {
+    const p = await open('2026-12-30T17:13:00+01:00', { xy: [50.6933, 5.5627] })
+    await p.evaluate(() => { for (const q of pts) { if (q.day < 3) q.status = 'Validé'; if ([42, 43, 49, 52].includes(q.id)) Object.assign(q, { day: 2, status: 'À faire' }) } point(52).hours = '18h–00h'; save(); render() })
+    await start(p); await p.evaluate(() => { modal.close(); render() }); if (!/avancer \d points/i.test(await p.innerText('#view'))) return 'ligne absente'
+    // Waze déjà lancé vers un arrêt encore fermé : la proposition vient quand même.
+    await p.evaluate(() => { partir(pending()[0].id); delete session().popAvance; guetterAvance(0) }); await p.clock.runFor(300)
+    if (!await p.evaluate(() => modal.open)) return 'pas ouverte'
+    await p.click('text=/^Ajouter \\d points?/'); if (!await p.evaluate(() => { const r = plan(); return !r.missed.length && r.result[0].p.avance && [42, 43, 49, 52].every(id => r.result.some(c => c.p.id === id && c.marge >= 0)) })) return 'suite'
+    // Une heure de fin choisie reste respectée, et le menu Plus permet d'en ajouter à la main.
+    await p.evaluate(() => { for (const q of pts) if (q.avance) { q.day = q.plannedDay; delete q.avance; delete q.plannedDay } session().finMax = 1150; save(); render(); voirComplement() })
+    if (await p.evaluate(() => (calculerAvance(0, new Set(), true)?.fin || 0) > 1150)) return 'heure de fin'
+    await p.evaluate(() => { modal.close(); plus(52) }); return /Avancer des points de demain/.test(await p.innerText('#modal')) || 'menu'
   }),
   check('Prendre de l’avance : horaire incertain proposé, signalé, jamais à la place d’un point sûr', async () => {
     const p = await open('2026-12-29T11:00:00+01:00', { xy: [50.6421, 5.5684] })

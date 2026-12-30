@@ -527,6 +527,7 @@ function plus(id){
  show('Plus','<div class="sheetChoices">'
  +'<a class="sheetOption" onclick="partir('+id+')" target="_blank" rel="noopener" href="https://www.waze.com/ul?q='+encodeURIComponent(p.addr+', Belgique')+'&navigate=yes"><span>'+I('nav')+'</span><span><b>Waze</b><small>'+esc(p.addr)+'</small></span>'+I('chev')+'</a>'
  +'<a class="sheetOption" onclick="partir('+id+')" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.addr+', Belgique')+'"><span>'+I('pin')+'</span><span><b>Google Maps</b><small>'+esc(p.addr)+'</small></span>'+I('chev')+'</a>'
+ +(resteAvance()?o('plus','Avancer des points de demain','Choisir ceux à faire aujourd’hui','voirComplement()'):'')
  +o('note','Fiche de l’établissement','Horaires, consignes, historique','fullPoint('+id+')')
  +o('track','Voiture, matériel, heure de fin',sourceLabel(),'maSituation()')
  +o('time','Terminer le shift',finTexte().replace(/<[^>]+>/g,''),'endShift()')+'</div>')
