@@ -55,7 +55,8 @@ function etapesCarte(n){
  const r=plan(),s=session(),traits=[],arrets=[],faits=[]
  const l=r?r.result:s.state?[]:ordered().filter(p=>p.status==='À faire').map(p=>({p,loc:geo(p)}))
  let ici=r?r.S.xy||positionConnue(s):s.state?positionConnue(s):null
- const moi=ici,voiture=r?.S.voiture
+ // Le point bleu est la vraie position du téléphone, pendant le shift seulement : jamais l'adresse d'un établissement.
+ const moi=maPosition(),voiture=r?.S.voiture
  l.slice(0,n).forEach((c,i)=>{
   if(!c.loc)return
   if(ici&&i===0&&voiture&&!c.walk&&c.retour>1)traits.push({de:ici,a:voiture,pied:true,k:i},{de:voiture,a:c.loc,k:i})
@@ -65,6 +66,27 @@ function etapesCarte(n){
  if(page===1)for(const g of db.logs.filter(g=>g.result&&g.from===day)){const p=point(g.id);if(p?.status===g.result&&geo(p)&&!faits.some(f=>f.id===p.id))faits.push({id:p.id,xy:geo(p)})}
  return {moi,traits,arrets,faits}
 }
+// Ma position réelle : en bleu si elle est actuelle, en gris si elle date. Rien hors shift ni en pause.
+const DATE_POSITION=1800000
+function maPosition(){
+ if(session().state!=='on'||day!==shiftDay)return null
+ const p=fix||(vu&&Date.now()-vu.at<DATE_POSITION?vu:null)
+ return p&&Date.now()-p.at<DATE_POSITION?p.xy:null
+}
+// Le point glisse d'une position à l'autre au lieu de sauter.
+const MOI={vu:null,image:0}
+function glisserMoi(xy){
+ if(!xy){MOI.vu=null;return null}
+ const n=MOI.vers?.join()
+ if(!MOI.vu||dist(MOI.vu,xy)>.4){MOI.vu=MOI.de=MOI.vers=xy;MOI.t=0}
+ else if(n!==xy.join()){MOI.de=MOI.vu;MOI.vers=xy;MOI.t=performance.now()}
+ const f=MOI.t?Math.min(1,(performance.now()-MOI.t)/700):1,k=f*(2-f)
+ MOI.vu=f===1?MOI.vers:[0,1].map(i=>MOI.de[i]+(MOI.vers[i]-MOI.de[i])*k)
+ if(f<1){cancelAnimationFrame(MOI.image);MOI.image=requestAnimationFrame(peindreCarte)}
+ return MOI.vu
+}
+// Cadrage : automatique, centré sur moi, ou tout le trajet.
+let cadrage='',centreMoi=false
 let vueCarte=null,etape=0,fixe=null
 // Le décor (rues, eau, bâtiments) est gardé en image : un glissement du doigt ne redessine que le trajet.
 function decor(w,h,k,z,cx,cy,geste){
@@ -91,7 +113,7 @@ function peindreCarte(){
  const w=c.clientWidth,h=c.clientHeight,k=Math.min(devicePixelRatio||1,3);if(!w||!h)return
  const deborde=document.querySelector('.home>.panneau');if(deborde&&!doigts.size&&!elan&&deborde.scrollHeight>deborde.clientHeight+1)fitHome()
  preparerFond();COULEURS=THEMES[document.documentElement.dataset.theme]||THEMES.clair
- const C=COULEURS,tout=page===1||!session().state,E=etapesCarte(tout?99:1),geste=doigts.size>0||!!elan,feuille=document.querySelector('.home>.panneau'),vh=feuille?feuille.offsetTop:h
+ const C=COULEURS,tout=page===1||!session().state,E=etapesCarte(tout?99:1),moi=E.moi=glisserMoi(E.moi),geste=doigts.size>0||!!elan,feuille=document.querySelector('.home>.panneau'),vh=feuille?feuille.offsetTop:h
  c.parentNode.style.setProperty('--feuille',h-vh+'px')
  const traits=E.traits.map(t=>({...t,l:chemin(t.de,t.a,t.pied)}))
  const choix=tout&&page===1&&etape>0?etape-1:-1,vus=choix>=0?traits.filter(t=>t.k===choix):traits
@@ -109,6 +131,9 @@ function peindreCarte(){
  let [z,cx,cy]=caler(cote,haut)
  // Le bouton lecture/pause ne doit jamais cacher l'arrivée.
  if(!tout&&reperes.some(p=>(p[0]-cx)*z+w/2>w-100&&(p[1]-cy)*z+h/2<125))[z,cx,cy]=caler(104,haut)
+ // Prochain arrêt loin : rester au niveau des rues, sur moi, plutôt qu'une vue où l'on ne se voit plus.
+ centreMoi=!!moi&&!etape&&(cadrage==='moi'||!cadrage&&!tout&&z<.22)
+ if(centreMoi){const p=surCarte(moi);z=cadrage==='moi'?.9:.4;cx=p[0];cy=p[1]-((haut+vh-bas)/2-h/2)/z}
  if(vueCarte){fixe??={z,cx,cy};z=fixe.z*vueCarte.z;cx=fixe.cx+vueCarte.x;cy=fixe.cy+vueCarte.y}else fixe=null
  const demande=z
  // Rester sur la carte, le monde entier ou la région embarquée : jamais de vide au bord.
@@ -122,8 +147,8 @@ function peindreCarte(){
  if(D){g.fillStyle=C.sol;g.fillRect(0,0,w,h);g.drawImage(D.c,w/2+(D.cx-cx)*z-D.W*r/2,h/2+(D.cy-cy)*z-D.H*r/2,D.W*r,D.H*r)}
  g.lineCap=g.lineJoin='round';g.textAlign='center';g.textBaseline='middle'
  const police=(t,n=600)=>g.font=n+' '+t+'px -apple-system,system-ui,sans-serif'
- const occupe=[...E.arrets.map(a=>surCarte(a.xy)),...(E.moi?[surCarte(E.moi)]:[])].map(p=>[X(p)-20,Y(p)-32,40,44]);occupe.push([0,0,tout?215:130,64]);if(!tout)occupe.push([w-84,0,84,84])
- for(const t of traits)t.l.forEach((p,i)=>{const q=t.l[i+1]||p,n=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])*z/16)||1;for(let j=0;j<n;j++)occupe.push([X(p)+(X(q)-X(p))*j/n-7,Y(p)+(Y(q)-Y(p))*j/n-7,14,14])})
+ const occupe=monde?[]:[...E.arrets.map(a=>surCarte(a.xy)),...(E.moi?[surCarte(E.moi)]:[])].map(p=>[X(p)-20,Y(p)-32,40,44]);occupe.push([0,0,tout?215:130,64]);if(!tout)occupe.push([w-84,0,84,84])
+ if(!monde)for(const t of traits)t.l.forEach((p,i)=>{const q=t.l[i+1]||p,n=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])*z/16)||1;for(let j=0;j<n;j++)occupe.push([X(p)+(X(q)-X(p))*j/n-7,Y(p)+(Y(q)-Y(p))*j/n-7,14,14])})
  const libre=b=>b[0]>4&&b[0]+b[2]<w-4&&b[1]>4&&b[1]+b[3]<vh-8&&!occupe.some(o=>o[0]<b[0]+b[2]&&b[0]<o[0]+o[2]&&o[1]<b[1]+b[3]&&b[1]<o[1]+o[3])
  const ecrire=nom=>{g.lineWidth=3;g.strokeStyle=C.contour;g.strokeText(nom,0,0);g.fillStyle=C.texte;g.fillText(nom,0,0)}
  if(!monde)for(const [x,y,rang,nom] of [...CARTE.lieux].sort((a,b)=>a[2]-b[2])){
@@ -161,7 +186,9 @@ function peindreCarte(){
  // Les petits points d'abord, l'étape en cours tout en haut.
  for(const f of [...points,...ronds])f()
  c.cibles=cibles
- if(E.moi){const p=surCarte(E.moi);rondC(X(p),Y(p),19,C.trait+'2e');g.save();g.shadowColor=C.ombre;g.shadowBlur=6;g.shadowOffsetY=2;rondC(X(p),Y(p),10,'#ffffff');g.restore();rondC(X(p),Y(p),6.5,C.trait)}
+ if(E.moi){
+  const p=surCarte(E.moi),vif=!!fresh(),coul=vif?C.trait:C.fait,flou=vif&&fix?.acc?Math.min(130,fix.acc/1.11*z):0
+  rondC(X(p),Y(p),Math.max(19,flou),coul+'2e');g.save();g.shadowColor=C.ombre;g.shadowBlur=6;g.shadowOffsetY=2;rondC(X(p),Y(p),10,'#ffffff');g.restore();rondC(X(p),Y(p),6.5,coul)}
 }
 // Petites flèches de sens, pour voir d'un coup d'œil si on repasse au même endroit.
 function fleches(g,l,X,Y,C){
@@ -187,7 +214,11 @@ function animer(pas){arreter();const suite=()=>{if(!$('fond')||pas()===false){el
 function zoomDoux(c,f,x,y){let n=8;animer(()=>{if(!n--)return false;zoomer($('fond'),f**(1/8),x,y)})}
 function bougerCarte(e){
  const c=e.target;if(c.id!=='fond')return
- if(e.type==='pointerdown'){arreter();bougerCarte.touche=doigts.size?null:{x:e.clientX,y:e.clientY,vx:0,vy:0,t:e.timeStamp};doigts.set(e.pointerId,[e.clientX,e.clientY]);c.setPointerCapture?.(e.pointerId);return}
+ if(e.type==='pointerdown'){
+  arreter()
+  // Premier doigt d'un nouveau geste : aucun ancien doigt ne peut encore être posé.
+  if(e.isPrimary)doigts.clear()
+  bougerCarte.touche=doigts.size?null:{x:e.clientX,y:e.clientY,vx:0,vy:0,t:e.timeStamp};doigts.set(e.pointerId,[e.clientX,e.clientY]);c.setPointerCapture?.(e.pointerId);return}
  const t=bougerCarte.touche
  if(e.type!=='pointermove'){
   if(!doigts.delete(e.pointerId))return
@@ -198,7 +229,7 @@ function bougerCarte(e){
    if(avant&&e.timeStamp-avant.t<320&&Math.hypot(avant.x-e.clientX,avant.y-e.clientY)<30){bougerCarte.tape=null;return zoomDoux(c,2,e.clientX,e.clientY)}
   }
   let vx=t?.vx||0,vy=t?.vy||0
-  if(!doigts.size&&t?.bouge&&e.timeStamp-t.t<60&&Math.hypot(vx,vy)>.15&&!matchMedia('(prefers-reduced-motion:reduce)').matches)return animer(()=>{vx*=.94;vy*=.94;if(Math.hypot(vx,vy)<.03)return false;deplacer($('fond'),vx*16,vy*16)})
+  if(!doigts.size&&t?.bouge&&e.timeStamp-t.t<60&&Math.hypot(vx,vy)>.15&&!matchMedia('(prefers-reduced-motion:reduce)').matches){let avant=performance.now();return animer(()=>{const n=performance.now(),dt=Math.min(40,n-avant),f=.94**(dt/16);avant=n;vx*=f;vy*=f;if(Math.hypot(vx,vy)<.03)return false;deplacer($('fond'),vx*dt,vy*dt)})}
   if(!doigts.size)peindreCarte();return
  }
  const a=doigts.get(e.pointerId);if(!a||t&&!t.bouge&&Math.hypot(e.clientX-t.x,e.clientY-t.y)<6)return
@@ -210,7 +241,29 @@ function bougerCarte(e){
 }
 for(const t of ['pointerdown','pointermove','pointerup','pointercancel'])document.addEventListener(t,bougerCarte)
 document.addEventListener('wheel',e=>{if(e.target.id!=='fond')return;e.preventDefault();arreter();zoomer(e.target,Math.exp(-e.deltaY*.002),e.clientX,e.clientY);repeindre()},{passive:false})
-function recentrer(){arreter();vueCarte=null;if(etape)return voirEtape(0);$('recentrer').hidden=true;peindreCarte()}
+// Un toucher ramène la vue ; un autre alterne entre ma position et tout le trajet.
+function recentrer(){
+ arreter();if(etape){vueCarte=null;return voirEtape(0)}
+ if(vueCarte)vueCarte=null;else if(maPosition())cadrage=centreMoi?'tout':'moi'
+ else if(session().state==='on')chercherMoi()
+ $('recentrer').hidden=session().state!=='on';peindreCarte()
+}
+// Pas de position : dire pourquoi, et redemander.
+function chercherMoi(){
+ toast(!db.gpsEnabled?'GPS coupé dans l’app : Plus, puis activer le GPS':gpsMsg==='Accès GPS refusé'?'Position bloquée par l’iPhone : Réglages, Confidentialité, Service de localisation, Safari':gpsMsg==='Signal imprécis'?'Position trop vague : active « Position exacte » pour Safari dans Réglages':'Recherche de ta position…')
+ if(db.gpsEnabled)connect()
+}
+// L'écran change autour de la carte, jamais la carte elle-même : un geste en cours n'est pas coupé.
+function poserEcran(html){
+ const v=$('view'),t=document.createElement('template');t.innerHTML=html
+ const neuf=t.content.firstElementChild,zone=neuf.querySelector('.fondZone'),garde=v.querySelector(':scope>.home>.fondZone')
+ if(!garde||!zone||v.children.length!==1){v.replaceChildren(neuf);return}
+ const home=garde.parentNode
+ for(const e of [...garde.childNodes])if(e.id!=='fond'&&e.className!=='monde')e.remove()
+ zone.querySelector('#fond').remove();garde.append(...zone.childNodes);zone.remove()
+ for(const e of [...home.childNodes])if(e!==garde)e.remove()
+ home.className=neuf.className;home.append(...neuf.childNodes)
+}
 // La feuille se baisse pour voir la carte, se relève pour voir la suite : d'un glissement ou d'un toucher.
 let feuilleBasse=false
 const poignee=()=>'<button class="poignee" aria-label="'+(feuilleBasse?'Agrandir':'Réduire')+' la feuille" aria-expanded="'+!feuilleBasse+'"></button>'
@@ -221,4 +274,4 @@ document.addEventListener('pointermove',e=>{if(tireFeuille!==null){const d=e.cli
 document.addEventListener('pointerup',e=>{if(tireFeuille===null)return;const d=e.clientY-tireFeuille;tireFeuille=null;poserFeuille(Math.abs(d)<8?!feuilleBasse:d>30?true:d<-30?false:feuilleBasse)})
 document.addEventListener('pointercancel',()=>{if(tireFeuille!==null){tireFeuille=null;poserFeuille(feuilleBasse)}})
 document.addEventListener('click',e=>{if(e.target.className==='poignee'&&e.detail===0)poserFeuille(!feuilleBasse)})
-const fondCarte=(dessus='')=>'<div class="fondZone"><canvas id="fond" aria-hidden="true"></canvas>'+dessus+'<button id="recentrer" class="flottant" aria-label="Recentrer la carte" '+(vueCarte||etape?'':'hidden')+' onclick="recentrer()">'+I('gps')+'</button><a class="source" target="_blank" rel="noopener" href="https://openfreemap.org">OpenFreeMap © OpenMapTiles © OpenStreetMap</a></div>'
+const fondCarte=(dessus='')=>'<div class="fondZone"><canvas id="fond" aria-hidden="true"></canvas>'+dessus+'<button id="recentrer" class="flottant" aria-label="Recentrer la carte" '+(vueCarte||etape||session().state==='on'?'':'hidden')+' onclick="recentrer()">'+I('gps')+'</button><a class="source" target="_blank" rel="noopener" href="https://openfreemap.org">OpenFreeMap © OpenMapTiles © OpenStreetMap</a></div>'

@@ -2,6 +2,13 @@
 
 Format : date, ce qui change pour l'utilisateur, notes techniques, migration éventuelle.
 
+## 30 décembre 2026 — se voir sur la carte
+
+- Déplacement de la carte : un redessin de l'écran ne remplace plus la carte sous le doigt, l'élan suit la vitesse réelle.
+- Pendant le shift, le point bleu est la vraie position du téléphone, avec sa précision ; il glisse en marchant et devient gris si le signal date. Avant, l'adresse du dernier arrêt pouvait en tenir lieu.
+- La carte reste centrée sur soi quand le prochain arrêt est loin. Le viseur alterne entre soi et le trajet, et dit pourquoi si la position manque.
+- Hors shift et en pause : aucune localisation.
+
 ## 30 décembre 2026 — carte du monde et fin de shift (en ligne sur Virage Test)
 
 - Carte du monde entier, gratuite : on se déplace et on zoome partout, avec les noms de rues, de villes et de lieux. Claire et sombre.

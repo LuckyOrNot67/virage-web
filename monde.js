@@ -56,11 +56,11 @@ function poserMonde(c,w,h,lon,lat,zoom){
  if(!MONDE.pret){ouvrirMonde();return}
  const sombre=COULEURS===THEMES.sombre
  if(!MONDE.boite){MONDE.boite=document.createElement('div');MONDE.boite.className='monde'}
- if(MONDE.boite.nextSibling!==c)c.before(MONDE.boite)
+ if(MONDE.boite.nextSibling!==c){c.before(MONDE.boite);MONDE.cle=''}
  if(!MONDE.map){
   try{
    MONDE.sombre=sombre
-   const m=MONDE.map=new maplibregl.Map({container:MONDE.boite,style:styleMonde(COULEURS,sombre),center:[lon,lat],zoom,interactive:false,attributionControl:false,trackResize:false,renderWorldCopies:false,fadeDuration:120,maxZoom:20,pixelRatio:Math.min(devicePixelRatio||1,3),transformRequest:url=>({url,referrerPolicy:'no-referrer'})})
+   const m=MONDE.map=new maplibregl.Map({container:MONDE.boite,style:styleMonde(COULEURS,sombre),center:[lon,lat],zoom,interactive:false,attributionControl:false,trackResize:false,renderWorldCopies:false,fadeDuration:120,maxZoom:20,pixelRatio:Math.min(devicePixelRatio||1,2),transformRequest:url=>({url,referrerPolicy:'no-referrer'})})
    m.once('load',()=>{MONDE.visible=true;peindreCarte()})
    m.on('error',()=>{if(!navigator.onLine&&MONDE.visible){MONDE.visible=false;peindreCarte()}})
    m.on('webglcontextlost',()=>{MONDE.visible=false;peindreCarte()});m.on('webglcontextrestored',()=>{MONDE.visible=true;peindreCarte()})

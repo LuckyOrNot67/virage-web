@@ -196,7 +196,7 @@ function shift(state){
  }
  if(state==='on')s.spans.push({start:clock()})
  if(s.state==='on')s.total=(s.total||0)+Date.now()-s.start
- if(state==='on'){s.start=Date.now();s.begin??=clock();delete s.end;delete s.finA;db.activeDay=shiftDay}
+ if(state==='on'){vueCarte=null;cadrage='';s.start=Date.now();s.begin??=clock();delete s.end;delete s.finA;db.activeDay=shiftDay}
  if(state==='end'){s.end=clock();s.finA=Date.now();delete db.activeDay}
  s.state=state;save();connect();if(state==='on')lookup(shiftDay);modal.close();go(shiftDay,0)
  if(state==='on')setTimeout(()=>quandPret(()=>{recalculer(debut?'Départ calculé depuis ta position':'Suite recalculée à la reprise',{fort:true});evenement(debut?'DEMARRAGE':'REPRISE');refreshRoute()}),60)
@@ -443,8 +443,8 @@ const PAUSE='<svg class="signe" viewBox="0 0 24 24" aria-hidden="true"><rect x="
 const panneau=(html,classe='')=>'<section class="panneau '+classe+'">'+html+'</section>'
 function welcome(){
  const l=list().filter(p=>p.status==='À faire'),s=session(day),h=Object.values(s.prevu||{}),jour=days[day].split(' ')
- $('view').innerHTML='<div class="home">'+fondCarte('<button class="pastille" onclick="pickDay()"><b>'+days[day]+' décembre</b>'+I('bas')+'</button>')
- +panneau('<div class="chiffres"><p><b>'+l.length+'</b>arrêt'+(l.length>1?'s':'')+'</p>'+(h.length?'<p><b>'+hm(Math.min(...h))+'</b>premier arrêt</p><p><b>'+hm(Math.ceil(s.finPrevue/15)*15)+'</b>fin estimée</p>':'')+'</div><button class="depart" onclick="shift(\'on\')">'+LECTURE+'<span>Démarrer le shift</span></button>'+boutonRestes()+boutonVeille()+bandeauVersion(),'pose')+'</div>'
+ poserEcran('<div class="home">'+fondCarte('<button class="pastille" onclick="pickDay()"><b>'+days[day]+' décembre</b>'+I('bas')+'</button>')
+ +panneau('<div class="chiffres"><p><b>'+l.length+'</b>arrêt'+(l.length>1?'s':'')+'</p>'+(h.length?'<p><b>'+hm(Math.min(...h))+'</b>premier arrêt</p><p><b>'+hm(Math.ceil(s.finPrevue/15)*15)+'</b>fin estimée</p>':'')+'</div><button class="depart" onclick="shift(\'on\')">'+LECTURE+'<span>Démarrer le shift</span></button>'+boutonRestes()+boutonVeille()+bandeauVersion(),'pose')+'</div>')
 }
 function home(a,p,n){
  if(!pts.length){$('view').innerHTML='<div class="home">'+panneau('<h2 class="nom">Ta tournée</h2><p class="doux">Importe ton fichier JSON sur cet appareil.</p><div class="cmd"><button class="plein" onclick="$(\'tripfile\').click()">Importer ma tournée</button><input id="tripfile" type="file" hidden accept=".json,application/json" onchange="loadTrip(this.files[0])"><button class="calme" onclick="edit()">Ajouter un point</button></div>')+'</div>';return}
@@ -465,7 +465,7 @@ function home(a,p,n){
    // Shift terminé : la suite logique est la journée d'après, reprendre n'est plus qu'un recours.
    :(jourSuivant(shiftDay)>0?'<button class="depart" onclick="ouvrirJour('+jourSuivant(shiftDay)+')"><span>Préparer '+nomJour(jourSuivant(shiftDay))+'</span></button><button class="calme" onclick="go(day,2)">Voir le récap</button>':'<button class="depart" onclick="go(day,2)"><span>Voir le récap</span></button>')+'<button class="calme petit" onclick="shift(\'on\')">Reprendre le shift de '+nomJour(shiftDay)+'</button><button class="calme petit" onclick="pickDay()">Changer de journée</button>')+'</div>'
  }
- $('view').innerHTML='<div class="home">'+fondCarte(dessus)+panneau(html,running&&p?'arret'+(feuilleBasse?' basse':''):'')+'</div>'
+ poserEcran('<div class="home">'+fondCarte(dessus)+panneau(html,running&&p?'arret'+(feuilleBasse?' basse':''):'')+'</div>')
 }
 function reprendreVoiture(){const s=session();s.voitureAvant=s.voiture;delete s.voiture;delete s.aPied;delete s.voitureDoute;s.voitureSure=false;delete s.enMain;save();recalculer('Voiture reprise',{fort:true});evenement('VOITURE');finish('Voiture reprise · suite recalculée')}
 // Le matériel est dans la voiture : le prochain arrêt avec panier passe par elle.
@@ -615,7 +615,7 @@ $('editform').onsubmit=e=>{e.preventDefault();let {why,...v}=Object.fromEntries(
  if(passage)conclure(p.id,passage,why)
  else if(session().state==='on'&&(jour===shiftDay||p.day===shiftDay)){recalculer('Suite recalculée après une modification',{fort:true});evenement('AJOUT',{id:p.id})}
  finish('Enregistré · '+days[p.day]+' à '+p.time)}}
-function go(d,v){if(page===3&&day!==EXCLUS&&v===0&&db.activeDay==null)shiftDay=day;day=v===0||v===1?shiftDay:d;page=v;vueCarte=null;etape=0;filter='';render();window.scrollTo(0,0)}
+function go(d,v){if(page===3&&day!==EXCLUS&&v===0&&db.activeDay==null)shiftDay=day;day=v===0||v===1?shiftDay:d;page=v;vueCarte=null;cadrage='';etape=0;filter='';render();window.scrollTo(0,0)}
 function rows(){
  let s=''
  const current=liveDay()?pending()[0]:null,calc=plan()?.calc||{}

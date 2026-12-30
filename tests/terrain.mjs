@@ -396,6 +396,14 @@ await Promise.all([
     const nom = await p.evaluate(() => plan().result[etape - 1].p.name); if (!(await p.innerText('.fiche')).includes(nom)) return 'nom'
     await p.click('text=Voir toute la route'); return p.evaluate(() => etape === 0)
   }),
+  check('Carte : ma vraie position pendant le shift seulement, la carte survit aux redessins', async () => {
+    const p = await open(T10); const avant = await p.evaluate(() => [maPosition(), watch, gpsDemandes].join())
+    await start(p); const vu = await p.evaluate(() => maPosition()?.join())
+    const garde = await p.evaluate(() => { const c = $('fond'); render(); refreshRoute(); const un = $('fond') === c; go(shiftDay, 1); return un && $('fond') === c && document.querySelectorAll('#fond,#recentrer,.home>.panneau').length === 3 })
+    await p.evaluate(() => shift('pause')); const pause = await p.evaluate(() => maPosition())
+    const q = await open(T10, { gps: false }); await start(q); const sans = await q.evaluate(() => { const m = maPosition(); recentrer(); return m === null && /Position bloquée/.test($('toast').textContent) })
+    return avant === ',,0' && vu === '50.6451,5.5734' && garde && pause === null && sans || [avant, vu, garde, pause, sans].join(' | ')
+  }),
   check('Carte : pincer garde l’endroit sous les doigts, deux touches agrandissent, partout', async () => {
     const p = await open(T10); await start(p)
     for (const onglet of [0, 1]) {

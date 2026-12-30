@@ -62,7 +62,7 @@ let vuEcran=''
 function actualiser(){
  routeCache=null;noterRoute()
  if(modal.open||swipe)return
- if(page===1)return doigts.size?0:render()
+ if(page===1)return doigts.size||elan?0:render()
  if(page!==0)return tick()
  const k=(pending()[0]?.id||'')+bandeauIci()+gpsMsg
  if(k!==vuEcran){vuEcran=k;render()}else{tick();peindreCarte()}
@@ -99,14 +99,16 @@ function ecouter(){
 }
 function positionLue(r,token){
  if(token!==generation)return
+ // Date de mesure absurde (déjà vu sur iPhone) : la position vient d'arriver, elle est actuelle.
+ const at=Math.abs(Date.now()-r.timestamp)>86400000?Date.now():r.timestamp
  if(r.coords.accuracy>160){if(!fresh())gpsMsg='Signal imprécis';refreshRoute();return}
- if(fix&&r.timestamp<fix.at)return
+ if(fix&&at<fix.at)return
  const avant=fix
- fix={xy:[r.coords.latitude,r.coords.longitude],at:r.timestamp,acc:Math.round(r.coords.accuracy)}
+ fix={xy:[r.coords.latitude,r.coords.longitude],at,acc:Math.round(r.coords.accuracy)}
  const dt=avant?(fix.at-avant.at)/1000:0
  allure=r.coords.speed>=0&&r.coords.speed!=null?r.coords.speed:dt>3&&dt<60?dist(avant.xy,fix.xy)*1000/dt:0
  gpsMsg='';mouvement(fix,r.coords.speed);presence();retenir(fix);positionRecue(fix.xy)
- if(Date.now()-lastWatch>3000){lastWatch=Date.now();actualiser()}
+ if(Date.now()-lastWatch>3000){lastWatch=Date.now();actualiser()}else if(page<2&&!modal.open)repeindre()
 }
 // Un signal manqué n'efface pas la dernière position : seul un refus la retire.
 function positionRatee(e,token){
@@ -410,9 +412,9 @@ function pourquoi(c,r){
 }
 function route(){
  const s=session(),r=plan(),l=r?.result||[]
- if(!r||s.state!=='on'){$('view').innerHTML='<div class="home">'+fondCarte()+panneau('<h2 class="nom">Ta route</h2><p class="doux">'+(s.state==='pause'?'Reprends le shift pour voir la suite.':'Voici l’ordre prévu. Il sera recalculé depuis ta position au démarrage.')+'</p>')+'</div>';return}
+ if(!r||s.state!=='on'){poserEcran('<div class="home">'+fondCarte()+panneau('<h2 class="nom">Ta route</h2><p class="doux">'+(s.state==='pause'?'Reprends le shift pour voir la suite.':'Voici l’ordre prévu. Il sera recalculé depuis ta position au démarrage.')+'</p>')+'</div>');return}
  if(etape>l.length)etape=0
- $('view').innerHTML='<div class="home">'+fondCarte('<div class="legende"><span class="route">En voiture</span><span class="pied">À pied</span></div>')+panneau(l.length?poignee()+vueEtape(l,r):'<h2 class="nom">Plus d’arrêt aujourd’hui</h2><div class="cmd"><button class="calme" onclick="joursSuivants()">Voir les jours suivants</button></div>',l.length&&feuilleBasse?'basse':'')+'</div>'
+ poserEcran('<div class="home">'+fondCarte('<div class="legende"><span class="route">En voiture</span><span class="pied">À pied</span></div>')+panneau(l.length?poignee()+vueEtape(l,r):'<h2 class="nom">Plus d’arrêt aujourd’hui</h2><div class="cmd"><button class="calme" onclick="joursSuivants()">Voir les jours suivants</button></div>',l.length&&feuilleBasse?'basse':'')+'</div>')
 }
 // Trajets se lit étape par étape : la carte se place sur chacune, avec la raison d'un retour dans un secteur.
 function vueEtape(l,r){
