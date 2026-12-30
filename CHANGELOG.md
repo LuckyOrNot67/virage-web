@@ -6,6 +6,7 @@ Format : date, ce qui change pour l'utilisateur, notes techniques, migration év
 
 - Un long trou dans la journée ou une pause : l'app propose les points de demain ouverts maintenant, dans l'ordre, avec les heures de passage.
 - En pause, choix du départ (maintenant, 10, 20, 30 min, 1 h…) et des points à garder pour demain.
+- Un point dont l'horaire n'est pas confirmé est proposé aussi, marqué « Horaire pas sûr ».
 - La tournée d'aujourd'hui passe toujours en premier. Un point avancé et non fait retourne à sa date.
 - Technique : `avance.js` ; champs `avance` et `plannedDay` déjà connus de la version précédente.
 

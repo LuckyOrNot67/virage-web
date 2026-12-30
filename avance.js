@@ -2,6 +2,10 @@
 // L'app propose, rien ne change de jour sans l'accord de l'utilisateur. Un point avancé et non fait retrouve sa date.
 const AVANCE={dans:0,sans:new Set(),cle:'',vu:null}
 const RETARD_ADMIS=10
+// Heure de fermeture inconnue : ne pas y envoyer l'utilisateur en soirée.
+const TARD_SI_DOUTE=1200
+const horaireDoute=p=>!!auMoteur(p,shiftDay).incertain
+const heureLue=id=>!Moteur.plages(point(id).hours,{jour:nomJour(shiftDay),note:point(id).note}).finInconnue
 const depuisDemain=p=>p.avance&&p.day===shiftDay?p.plannedDay:p.day
 const avancables=()=>pts.filter(p=>p.status==='À faire'&&depuisDemain(p)>shiftDay&&depuisDemain(p)!==EXCLUS&&!p.fixed&&geo(p))
 // Meilleur remplissage à partir de maintenant + dans minutes. sans : points gardés pour leur jour.
@@ -18,19 +22,24 @@ function calculerAvance(dans=0,sans=new Set()){
  const base=Moteur.simuler(S,ordre),prevu=new Map(base.etapes.map(e=>[e.id,e.passage])),manques=new Set(base.manques)
  // Rien d'aujourd'hui n'est perdu ni retardé, et la journée ne finit pas plus tard.
  const tient=sim=>{let n=0;for(const e of sim.etapes){const m=prevu.get(e.id);if(m===undefined)continue;n++;if(e.passage>m+RETARD_ADMIS)return false}return n===prevu.size&&(!prevu.size||sim.fin<=base.fin+RETARD_ADMIS)}
- const libres=moteur.filter(q=>!q.incertain&&!sans.has(q.id)).map(q=>q.id),mis=[];let sim=base
- while(libres.length){
-  let mieux=null
-  for(const id of libres)for(let k=0;k<=ordre.length;k++){
-   const o=[...ordre.slice(0,k),id,...ordre.slice(k)],r=Moteur.simuler(S,o),e=r.etapes.find(x=>x.id===id)
-   if(!e||e.attente>10||e.marge<5||!tient(r)||r.etapes.length!==sim.etapes.length+1)continue
-   const cout=r.trajet-sim.trajet+e.attente+k*.01;if(!mieux||cout<mieux.cout)mieux={cout,o,r,id}
+ const mis=[],reste=[];let sim=base
+ // Les horaires sûrs se placent d'abord ; les incertains ne prennent que le temps qui reste, jamais la place d'un point sûr.
+ for(const doute of [false,true]){
+  const libres=moteur.filter(q=>!!q.incertain===doute&&!sans.has(q.id)).map(q=>q.id)
+  while(libres.length){
+   let mieux=null
+   for(const id of libres)for(let k=0;k<=ordre.length;k++){
+    const o=[...ordre.slice(0,k),id,...ordre.slice(k)],r=Moteur.simuler(S,o),e=r.etapes.find(x=>x.id===id)
+    if(!e||e.attente>10||e.marge<5||doute&&e.passage>TARD_SI_DOUTE&&!heureLue(id)||!tient(r)||r.etapes.length!==sim.etapes.length+1)continue
+    const cout=r.trajet-sim.trajet+e.attente+k*.01;if(!mieux||cout<mieux.cout)mieux={cout,o,r,id}
+   }
+   if(!mieux)break
+   ordre=mieux.o;sim=mieux.r;mis.push(mieux.id);libres.splice(libres.indexOf(mieux.id),1)
   }
-  if(!mieux)break
-  ordre=mieux.o;sim=mieux.r;mis.push(mieux.id);libres.splice(libres.indexOf(mieux.id),1)
+  reste.push(...libres)
  }
  const dedans=new Set(mis),etapes=sim.etapes.filter(e=>dedans.has(e.id)),der=etapes.length?sim.etapes.indexOf(etapes.at(-1)):-1,suite=sim.etapes.slice(der+1).find(e=>prevu.has(e.id))
- AVANCE.cle=cle;return AVANCE.vu={depart,ordre,etapes,suite,deroule:sim.etapes.slice(0,der+1),manques,reste:libres,incertains:moteur.filter(q=>q.incertain).map(q=>q.id),
+ AVANCE.cle=cle;return AVANCE.vu={depart,ordre,etapes,suite,deroule:sim.etapes.slice(0,der+1),manques,reste,
   repars:sim.etapes[0]?Math.max(depart,sim.etapes[0].passage-sim.etapes[0].trajet):depart,premier:sim.etapes[0]?.id}
 }
 const deQuand=l=>l.every(p=>depuisDemain(p)===jourSuivant(shiftDay))?'demain':'la suite'
@@ -55,8 +64,8 @@ function dessinerAvance(){
  const deja=pts.some(p=>p.avance&&p.day===shiftDay&&p.status==='À faire')
  show('Prendre de l’avance',(pause?'<p class="doux">Tu repars quand ?</p><div class="puces">'+[0,10,20,30,60,90].map(m=>'<button type="button" aria-pressed="'+(m===AVANCE.dans)+'" onclick="AVANCE.dans='+m+';dessinerAvance()">'+(m?dureeTexte(m):'Maintenant')+'</button>').join('')+'</div>':'')
  +(n?'<p class="sheetPlace">'+(a.suite?'Ensuite, '+esc(point(a.suite.id).name)+' à '+hm(a.suite.passage)+'. La tournée d’aujourd’hui tient toujours.':'Dernier passage vers '+hm(a.etapes.at(-1).passage)+'.')+'</p>':'<p class="sheetPlace">'+(AVANCE.sans.size?'Aucun point choisi.':'Aucun point ne tient dans ce temps sans retarder la suite d’aujourd’hui.')+'</p>')
- +'<div class="restes" id="listeAvance">'+(a?a.deroule.map(e=>prevuAuj(e)||ligne(e.id,true,hm(e.passage)+' · '+dureeTexte(e.trajet)+(e.mode==='pied'?' à pied':' en voiture')+' · prévu '+nomJour(depuisDemain(point(e.id))))).join('')+[...AVANCE.sans].filter(id=>point(id)?.status==='À faire').map(id=>ligne(id,false,'Gardé pour '+nomJour(depuisDemain(point(id))))).join(''):'')+'</div>'
- +(a?.reste.length?'<p class="doux petit">'+a.reste.length+' autre'+(a.reste.length>1?'s':'')+' ne tien'+(a.reste.length>1?'nent':'t')+' pas dans ce temps.</p>':'')+(a?.incertains.length?'<p class="doux petit">Horaires à confirmer, non proposé'+(a.incertains.length>1?'s':'')+' : '+a.incertains.map(id=>esc(point(id).name)).join(', ')+'.</p>':'')
+ +'<div class="restes" id="listeAvance">'+(a?a.deroule.map(e=>prevuAuj(e)||ligne(e.id,true,hm(e.passage)+' · '+dureeTexte(e.trajet)+(e.mode==='pied'?' à pied':' en voiture')+' · prévu '+nomJour(depuisDemain(point(e.id)))+(horaireDoute(point(e.id))?'<br><b class="doute">Horaire pas sûr</b> '+esc(point(e.id).hours):''))).join('')+[...AVANCE.sans].filter(id=>point(id)?.status==='À faire').map(id=>ligne(id,false,'Gardé pour '+nomJour(depuisDemain(point(id))))).join(''):'')+'</div>'
+ +(a?.reste.length?'<p class="doux petit">'+a.reste.length+' autre'+(a.reste.length>1?'s':'')+' ne tien'+(a.reste.length>1?'nent':'t')+' pas dans ce temps.</p>':'')
  +(n||deja?'<button class="wide primary" onclick="lancerAvance()">'+(!n?'Tout remettre à son jour':pause?AVANCE.dans?'Préparer · départ '+hm(a.repars):'C’est parti':'Ajouter à ma suite')+'</button>':''))
  if($('listeAvance'))$('listeAvance').scrollTop=haut
 }

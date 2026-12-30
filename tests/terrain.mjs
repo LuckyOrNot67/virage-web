@@ -206,6 +206,16 @@ await Promise.all([
     const fait = await p.evaluate(() => pending()[0].id); await validate(p, fait)
     return p.evaluate(fait => { shift('end'); return point(fait).day === 2 && point(fait).plannedDay === 4 && !pts.some(q => q.avance) && pts.filter(q => q.day === 4 && q.status === 'À faire').length === 9 || 'fin' }, fait)
   }),
+  check('Prendre de l’avance : horaire incertain proposé, signalé, jamais à la place d’un point sûr', async () => {
+    const p = await open('2026-12-29T11:00:00+01:00', { xy: [50.6421, 5.5684] })
+    await p.evaluate(() => { for (const q of pts) if (q.day < 2) q.status = 'Validé'; else if (![220, 230, 234].includes(q.id)) q.status = 'Validé'; save(); render() })
+    await start(p); await p.click('text=/^Avancer 3/')
+    if (!/Promosport\s+\d\d:\d\d[^\n]*\n+Horaire pas sûr À confirmer/.test(await p.innerText('#modal'))) return 'mention'
+    if ((await p.innerText('#modal')).match(/Horaire pas sûr/g).length !== 1) return 'mention en trop'
+    if (process.env.CAPTURE) await p.screenshot({ path: process.env.CAPTURE })
+    await p.click('text=Ajouter à ma suite')
+    return p.evaluate(() => { const b = brief(point(220), false).includes('Horaire pas sûr') && !brief(point(230), false).includes('Horaire pas sûr'); return b && point(220).day === 1 && point(220).plannedDay === 2 || 'arrêt' })
+  }),
   check('Prendre de l’avance : tout remettre à demain, et rien de proposé si la journée est pleine', async () => {
     const p = await open(T10); await start(p); if (await p.evaluate(() => { const a = calculerAvance(); return a.etapes.some(e => e.passage > a.depart + 1440) || pts.some(q => q.avance) })) return 'plein'
     const q = await open('2026-12-30T14:00:00+01:00', { xy: [50.6421, 5.5684] }); await q.evaluate(() => { for (const x of pts) if (x.day <= 2) x.status = 'Validé'; save(); render() })

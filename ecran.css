@@ -209,3 +209,4 @@ input,textarea,select{background:var(--creux);color:var(--encre);border-color:va
 .monde{position:absolute;inset:0;overflow:hidden;pointer-events:none}.monde canvas{position:absolute;left:0;top:0}
 #listeAvance{max-height:36vh}#listeAvance .cale{margin:0;padding:8px 0 8px 34px;border-bottom:1px solid var(--segment)}
 #modal .puces+.sheetPlace{margin-top:0}
+.restes .doute{display:inline;color:var(--rouge)}.etiquette.doute{color:var(--rouge)}

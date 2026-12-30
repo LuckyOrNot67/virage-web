@@ -15,7 +15,7 @@ Objectif : commencer quand on veut, finir le plus tôt possible, faire un maximu
 - Avant le shift : jour, départ conseillé, fin estimée, bouton Démarrer.
 - Pendant : carte, trajet et arrivée, nom, adresse, matériel, remarque, trois prochains arrêts à valider directement. Sans défilement. Ni chrono, ni heure de fin, ni retard sur l'accueil. Actions : Waze, Valider, Fermé, Replanifier ; le reste sous « Plus ».
 - Rien d'ouvert avant longtemps : proposer une pause, le temps libre et l'heure du départ.
-- Prendre de l'avance : pendant un trou, une pause ou une fin de tournée, proposer les points des jours suivants ouverts maintenant. Aucun point du jour perdu ni retardé de plus de 10 minutes, jamais d'horaire incertain, choix point par point. Un point avancé et non fait retrouve sa date à la fin du shift ; en cas de retard, il cède sa place aux points du jour.
+- Prendre de l'avance : pendant un trou, une pause ou une fin de tournée, proposer les points des jours suivants ouverts maintenant. Aucun point du jour perdu ni retardé de plus de 10 minutes, les horaires incertains proposés après les horaires sûrs et marqués « Horaire pas sûr », jamais après 20h si la fermeture est inconnue, choix point par point. Un point avancé et non fait retrouve sa date à la fin du shift ; en cas de retard, il cède sa place aux points du jour.
 - Trajets : carte des cinq prochains arrêts, réorganisation ; raison du choix, matériel et jours suivants sous « Plus ».
 
 ## Shift

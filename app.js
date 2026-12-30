@@ -518,7 +518,7 @@ const aPrendre=p=>p.supports?supports(p):p.facing==='Non'?'Cartes seules':p.faci
 const supports=p=>(p.supports||[]).map(x=>'<b class="etiquette sup'+x+'">'+esc(x)+'</b>').join('')
 function brief(p,ici){
  const q=encodeURIComponent(p.addr+', Belgique'),note=p.note||(p.park?'Stationnement · '+parks[p.park]:'')
- return '<div class="infos"><button class="fiche" onclick="fullPoint('+p.id+')"><b class="nom">'+esc(p.name)+'</b><span class="doux adresse">'+esc(p.addr)+'</span></button><p class="besoin">'+(p.f2f?'<b class="etiquette">F2F</b>':f2fDoute(p)?'<b class="etiquette">F2F noir ?</b>':'')+aPrendre(p)+'</p>'+(note?'<p class="note">'+esc(note)+'</p>':'')+'</div>'
+ return '<div class="infos"><button class="fiche" onclick="fullPoint('+p.id+')"><b class="nom">'+esc(p.name)+'</b><span class="doux adresse">'+esc(p.addr)+'</span></button><p class="besoin">'+(p.f2f?'<b class="etiquette">F2F</b>':f2fDoute(p)?'<b class="etiquette">F2F noir ?</b>':'')+aPrendre(p)+(p.avance&&horaireDoute(p)?' <b class="etiquette doute">Horaire pas sûr</b>':'')+'</p>'+(note?'<p class="note">'+esc(note)+'</p>':'')+'</div>'
  +(ici?'<div class="cmd"><button class="plein vert" onclick="validatePoint('+p.id+')">'+I('ok')+'Valider ce passage</button></div>':'<div class="cmd deux"><a class="plein" onclick="partir('+p.id+')" target="_blank" rel="noopener" href="https://www.waze.com/ul?q='+q+'&navigate=yes">'+I('nav')+'Waze</a><button class="doublee" onclick="validatePoint('+p.id+')">'+I('ok')+'Valider</button></div>')
  +'<div class="cmd trois"><button onclick="closedForm('+p.id+')">Fermé</button><button onclick="move('+p.id+')">Replanifier</button><button onclick="plus('+p.id+')">Plus</button></div>'
 }

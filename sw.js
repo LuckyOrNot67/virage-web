@@ -1,6 +1,6 @@
 // Lancement sans réseau. VERSION et la liste sont mises à jour par « node tests/version.mjs --ecrire ».
-const VERSION='ec87e5dd'
-const FICHIERS=["./mobile.css?v=ff5737d0","./ecran.css?v=60cab200","./maplibre.js?v=b7943ba4","./config.js?v=2885f536","./data.js?v=348a0d77","./trajets.js?v=5d919b12","./carte.js?v=9d37a307","./moteur.js?v=337baf23","./sauvegarde.js?v=9acfa188","./routing.js?v=2d01905a","./rues.js?v=4896c88d","./monde.js?v=5eee31d8","./fond.js?v=2cd735f8","./contexte.js?v=14e32e46","./cerveau.js?v=fd6c66b6","./avance.js?v=da514d35","./app.js?v=7c7ff81c","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]
+const VERSION='3df21747'
+const FICHIERS=["./mobile.css?v=ff5737d0","./ecran.css?v=06835d5f","./maplibre.js?v=b7943ba4","./config.js?v=2885f536","./data.js?v=348a0d77","./trajets.js?v=5d919b12","./carte.js?v=9d37a307","./moteur.js?v=337baf23","./sauvegarde.js?v=9acfa188","./routing.js?v=2d01905a","./rues.js?v=4896c88d","./monde.js?v=5eee31d8","./fond.js?v=2cd735f8","./contexte.js?v=14e32e46","./cerveau.js?v=fd6c66b6","./avance.js?v=a3761e27","./app.js?v=8771fdda","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]
 const NOM='virage-'+VERSION
 self.addEventListener('install',e=>e.waitUntil(caches.open(NOM).then(c=>Promise.all(['./',...FICHIERS].map(async f=>{
  const r=await fetch(new Request(f,{cache:'reload'}));if(!r.ok)throw Error(f)
