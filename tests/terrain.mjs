@@ -375,7 +375,7 @@ await Promise.all([
   check('Carte : dessinée sans réseau, tracé jusqu’à l’arrêt, rapide', async () => {
     const p = await open(T10); await start(p)
     const r = await p.evaluate(() => { const c = $('fond'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; const t = [1, 3, 5].map(i => parseInt(COULEURS.trait.slice(i, i + 2), 16)); let bleu = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === t[0] && d[i + 1] === t[1] && d[i + 2] === t[2]) bleu++
-      const l = chemin([50.633, 5.57], geo(point(6))), fin = l.at(-1), but = surCarte(geo(point(6))); return { bleu, n: l.length, bon: Math.hypot(fin[0] - but[0], fin[1] - but[1]) < 1 } })
+      const l = chemin([50.633, 5.57], geo(point(6))), but = surCarte(geo(point(6))), fin = [l.at(-1), ...l.hors.map(h => h[1])].find(q => Math.hypot(q[0] - but[0], q[1] - but[1]) < 1) || [0, 0]; return { bleu, n: l.length, bon: Math.hypot(fin[0] - but[0], fin[1] - but[1]) < 1 } })
     return r.bleu > 200 && r.n > 20 && r.bon
   }),
   check('Clair et sombre : choix gardé après fermeture, automatique par défaut, données intactes', async () => {
@@ -413,6 +413,23 @@ await Promise.all([
       const z = c.echelle; ev('pointerdown', 2, 200, 150, true); const x = vueCarte.x
       ev('pointermove', 2, 240, 150, true); const bien = Math.abs((x - vueCarte.x) * z - 40) < .5 && c.echelle === z
       document.dispatchEvent(new TouchEvent('touchend', { touches: [] })); return bien && !doigts.size || [(x - vueCarte.x) * z, c.echelle / z, doigts.size].join()
+    })
+  }),
+  check('Tracé : suit les petites rues hors de Liège, pointillés là où aucune route n’est connue', async () => {
+    const p = await open(T10); return p.evaluate(() => {
+      preparerFond(); relierRues(); cheminsConnus.clear()
+      // Une grande route de l'app, loin de Liège, et un morceau de carte fabriqué autour : la même route, plus une rue en équerre.
+      const L = FOND.liens, N = FOND.noeuds, place = q => { const [lat, lon] = surTerre(...q), n = 2 ** 14, gx = (lon + 180) / 360 * n, gy = (180 - mercator(lat) / UNITE) / 360 * n, tx = Math.floor(gx), ty = Math.floor(gy), x = Math.round((gx - tx) * 4096), y = Math.round((gy - ty) * 4096); return { tx, ty, x, y, sx: x > 2048 ? -1 : 1, sy: y > 2048 ? -1 : 1 } }
+      const n = 2 ** 14, c = 360 / n * UNITE / 4096, i = L.findIndex((l, i) => { const o = place(N[i]); return l.length === 2 && l.every(q => q[2] === 1) && surRoute([N[i][0] + o.sx * 900 * c, N[i][1] + o.sy * 900 * c]).e > 80 }), { tx, ty, x, y, sx, sy } = place(N[i])
+      const v = n => { const o = []; while (n > 127) { o.push(n % 128 + 128); n = Math.floor(n / 128) } return [...o, n] }, b = (k, o) => [k * 8 + 2, ...v(o.length), ...o], t = s => [...new TextEncoder().encode(s)], z = n => n < 0 ? -2 * n - 1 : 2 * n
+      const objet = (c, l) => { let a = 0, d = 0; const g = []; l.forEach((q, j) => { if (j < 2) g.push(j ? (l.length - 1) * 8 + 2 : 9); g.push(z(q[0] - a), z(q[1] - d)); [a, d] = q }); return b(2, [...b(2, [0, c]), 24, 2, ...b(4, g.flatMap(v))]) }
+      const coin = [x + sx * 900, y], bout = [x + sx * 900, y + sy * 900]
+      const tuile = b(3, [...b(1, t('transportation')), ...objet(0, [[x, y], coin]), ...objet(1, [coin, bout]), ...b(3, t('class')), ...b(4, b(1, t('primary'))), ...b(4, b(1, t('minor')))])
+      const de = surTerre(N[i][0] + sx * 900 * c, N[i][1] + sy * 900 * c), but = [50.6451, 5.5734]
+      const avant = chemin(de, but), pointille = avant.hors.length > 0
+      ajouterRues(new Uint8Array(tuile), 14, tx, ty); relierRues(); cheminsConnus.clear()
+      const l = chemin(de, but), tour = l.some(q => Math.hypot(q[0] - N[i][0] - sx * 900 * c, q[1] - N[i][1]) < 3), loin = chemin([48.85, 2.35], but)
+      return pointille && tour && !l.hors.some(h => Math.hypot(h[0][0] - l[0][0], h[0][1] - l[0][1]) < 1) && !loin.length && loin.hors.length === 1 || [i, pointille, tour, l.length, JSON.stringify(l.hors), loin.length].join(' ')
     })
   }),
   check('Carte : pincer garde l’endroit sous les doigts, deux touches agrandissent, partout', async () => {

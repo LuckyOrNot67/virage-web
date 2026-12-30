@@ -2,6 +2,13 @@
 
 Format : date, ce qui change pour l'utilisateur, notes techniques, migration éventuelle.
 
+## 30 décembre 2026 — la ligne suit les routes
+
+- Le trajet affiché suit les vraies rues partout, dans Liège comme ailleurs : fini le trait droit à travers champs.
+- Pointillés entre toi et la route quand tu n'es sur aucune route connue, ou tant que la carte n'est pas chargée.
+- En avançant, la ligne raccourcit derrière toi.
+- Technique : `rues.js` lit les routes dans les morceaux de carte OpenFreeMap (niveaux 14, 12 et 10) et calcule sur le téléphone. Aucune position ni trajet envoyé.
+
 ## 30 décembre 2026 — se voir sur la carte
 
 - Glisser et zoomer : après une fin de geste perdue par l'iPhone, la carte croyait un doigt encore posé, zoomait toute seule et pinçait mal. Corrigé.

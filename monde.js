@@ -47,7 +47,7 @@ async function ouvrirMonde(){
   const r=await fetch(SOURCE_MONDE+'planet',{referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error(r.status)
   const {tiles,maxzoom,minzoom}=await r.json();MONDE.source={type:'vector',tiles,minzoom:minzoom||0,maxzoom:maxzoom||14}
   if(typeof maplibregl==='undefined')await new Promise((ok,ko)=>{const s=document.createElement('script');s.src=$('moteurCarte').getAttribute('href');s.onload=ok;s.onerror=ko;document.head.append(s)})
-  MONDE.pret=true
+  MONDE.pret=true;cheminsConnus.clear()
  }catch{}
  MONDE.cours=false;if(MONDE.pret)peindreCarte()
 }
@@ -71,4 +71,4 @@ function poserMonde(c,w,h,lon,lat,zoom){
  if(MONDE.taille!==taille){MONDE.taille=taille;MONDE.cle='';m.resize()}
  if(MONDE.cle!==cle){MONDE.cle=cle;m.jumpTo({center:[lon,lat],zoom});if(MONDE.visible)m.redraw()}
 }
-addEventListener('online',()=>{MONDE.essai=0;if(MONDE.map){MONDE.visible=MONDE.map.isStyleLoaded();MONDE.map.refreshTiles('monde')}peindreCarte()})
+addEventListener('online',()=>{cheminsConnus.clear();MONDE.essai=0;if(MONDE.map){MONDE.visible=MONDE.map.isStyleLoaded();MONDE.map.refreshTiles('monde')}peindreCarte()})

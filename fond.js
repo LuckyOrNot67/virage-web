@@ -24,31 +24,61 @@ function preparerFond(){
  const index=new Map(),noeuds=[],liens=[]
  const noeud=p=>{const k=p[0]*100000+p[1];let i=index.get(k);if(i===undefined){i=noeuds.length;index.set(k,i);noeuds.push([p[0]*KX,versY(p[1])]);liens.push([])}return i}
  FOND.rues=CARTE.rues.map((t,n)=>{const c=new Path2D();for(const m of t.split(' ')){const l=decoder(m);trace(c,l);let a=noeud(l[0]);for(const p of l.slice(1)){const b=noeud(p),d=Math.hypot(noeuds[a][0]-noeuds[b][0],noeuds[a][1]-noeuds[b][1]);liens[a].push([b,d,n]);liens[b].push([a,d,n]);a=b}}return c})
- // Seul le plus grand morceau relié sert aux tracés : pas de cul-de-sac isolé.
- const groupe=new Int32Array(noeuds.length);let g=0,mieux=0,taille=0
- noeuds.forEach((_,i)=>{if(groupe[i])return;g++;let n=0;const pile=[i];groupe[i]=g;while(pile.length){const a=pile.pop();n++;for(const [b] of liens[a])if(!groupe[b]){groupe[b]=g;pile.push(b)}}if(n>taille){taille=n;mieux=g}})
- FOND.noeuds=noeuds;FOND.liens=liens;FOND.utile=noeuds.map((_,i)=>i).filter(i=>groupe[i]===mieux)
+ FOND.noeuds=noeuds;FOND.liens=liens;FOND.origine=noeuds.length;RUES.rang=new Array(noeuds.length).fill(0)
+ // Le dessin de l'app est simplifié : secours sans réseau, les vraies routes passent devant dès qu'elles sont là.
+ for(const l of liens)for(const q of l)q[3]=1.4
 }
 const VITESSES=[2.6,1.6,1.3,.8],cheminsConnus=new Map()
-// Plus court chemin par les rues, entre deux positions [latitude, longitude].
+// Route la plus proche d'un endroit : le trajet part du bord de cette route, pas d'un carrefour lointain.
+function surRoute(p,pied){
+ const A=FOND.aretes,N=FOND.noeuds,f=pied?2:1;let m=null,d=1e9
+ for(let i=0;i<A.length;i+=5){
+  if(!(A[i+3]&f))continue
+  const a=N[A[i]],b=N[A[i+1]],plus=(A[i+2]?0:25)+A[i+4],r=d-plus
+  if(p[0]<Math.min(a[0],b[0])-r||p[0]>Math.max(a[0],b[0])+r||p[1]<Math.min(a[1],b[1])-r||p[1]>Math.max(a[1],b[1])+r)continue
+  const x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/(x*x+y*y||1))),q=[a[0]+x*t,a[1]+y*t],e=Math.hypot(q[0]-p[0],q[1]-p[1])
+  if(e<r){d=e+plus;m={q,e,bouts:[A[i],A[i+1]],c:A[i+2],i}}
+ }
+ return m
+}
+function raccourcir(l,p){
+ if(l.hors[0]&&l.hors[0][1]===l[0])return null
+ let m=null,d=12
+ for(let i=1,k=0;i<l.length&&k<400;i++){
+  const [a,b]=[l[i-1],l[i]],x=b[0]-a[0],y=b[1]-a[1],n=Math.hypot(x,y);k+=n;if(!n)continue
+  const t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/n/n)),q=[a[0]+x*t,a[1]+y*t],e=Math.hypot(q[0]-p[0],q[1]-p[1]);if(e<d){d=e;m=[q,...l.slice(i)]}
+ }
+ if(m)m.hors=l.hors;return m
+}
+// Plus court chemin par les rues, entre deux positions [latitude, longitude]. hors : ce qui n'est sur aucune route connue, en pointillés.
 function chemin(de,vers,pied){
  const cle=[...de,...vers].map(v=>v.toFixed(4)).join()+!!pied;if(cheminsConnus.has(cle))return cheminsConnus.get(cle)
- const a=surCarte(de),b=surCarte(vers),N=FOND.noeuds
- const proche=p=>{let m=-1,d=1e9;for(const i of FOND.utile){const e=Math.hypot(N[i][0]-p[0],N[i][1]-p[1]);if(e<d){d=e;m=i}}return m}
- const i=proche(a),j=proche(b)
- // Hors de la région embarquée, les rues ne sont pas connues : trait direct, sans inventer de chemin.
- if([[i,a],[j,b]].some(([n,p])=>Math.hypot(N[n][0]-p[0],N[n][1]-p[1])>2500)){cheminsConnus.set(cle,[a,b]);return [a,b]}
- const cout=new Map([[i,0]]),avant=new Map(),vus=new Set(),tas=[[0,i]],V=pied?1:VITESSES[0]
+ if(!FOND.aretes)relierRues()
+ const a=surCarte(de),b=surCarte(vers),suivi='>'+vers.join()+!!pied,deja=cheminsConnus.get(suivi)
+ // En avançant sur le trajet déjà tracé, seul le début raccourcit : rien à recalculer.
+ if(deja){const l=raccourcir(deja,a);if(l){cheminsConnus.set(suivi,l);return l}}
+ const N=FOND.noeuds,s=surRoute(a,pied),e=surRoute(b,pied),garder=l=>{if(cheminsConnus.size>250)cheminsConnus.clear();cheminsConnus.set(cle,l);if(l.length)cheminsConnus.set(suivi,l);return l}
+ demanderRues(a,b,s.e,e.e)
+ // Trop loin de toute route connue : pointillés directs, sans inventer de chemin.
+ const direct=()=>{const l=[];l.hors=[[a,b]];return garder(l)}
+ if(s.e>2500||e.e>2500)return direct()
+ const loin=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]),allure=c=>pied?1:VITESSES[c],V=pied?1:VITESSES[0]
+ const cout=new Map(),avant=new Map(),vus=new Set(),tas=[];let fin=s.i===e.i?-1:null,total=fin===-1?0:1e12
  const pousser=x=>{let k=tas.push(x)-1;while(k){const h=k-1>>1;if(tas[h][0]<=x[0])break;tas[k]=tas[h];k=h}tas[k]=x}
  const tirer=()=>{const r=tas[0],x=tas.pop();if(tas.length){let k=0;for(;;){let f=2*k+1;if(f>=tas.length)break;if(f+1<tas.length&&tas[f+1][0]<tas[f][0])f++;if(tas[f][0]>=x[0])break;tas[k]=tas[f];k=f}tas[k]=x}return r}
+ if(fin===null)for(const n of s.bouts){const t=loin(s.q,N[n])/allure(s.c);if(t<(cout.get(n)??1e12)){cout.set(n,t);pousser([t+loin(N[n],e.q)/V,n])}}
  while(tas.length){
-  const n=tirer()[1];if(n===j)break
+  const [f,n]=tirer();if(f>=total)break
   if(vus.has(n))continue;vus.add(n)
-  for(const [m,d,c] of FOND.liens[n]){if(pied&&!c)continue;const t=cout.get(n)+d/(pied?1:VITESSES[c]);if(t<(cout.get(m)??1e12)){cout.set(m,t);avant.set(m,n);pousser([t+Math.hypot(N[m][0]-N[j][0],N[m][1]-N[j][1])/V,m])}}
+  if(e.bouts.includes(n)){const t=cout.get(n)+loin(N[n],e.q)/allure(e.c);if(t<total){total=t;fin=n}}
+  for(const [m,d,c,contre] of FOND.liens[n]){if(pied?!c:c>3)continue;const t=cout.get(n)+d/allure(c)*(pied?1+(contre>1)*.1:contre||1);if(t<(cout.get(m)??1e12)){cout.set(m,t);avant.set(m,n);pousser([t+loin(N[m],e.q)/V,m])}}
  }
- let l=[b];if(cout.has(j))for(let n=j;n!==undefined;n=avant.get(n))l.push(N[n]);l.push(a);l=l.reverse()
- if(cheminsConnus.size>250)cheminsConnus.clear()
- cheminsConnus.set(cle,l);return l
+ if(fin===null)return direct()
+ const l=[e.q];if(fin>=0)for(let n=fin;n!==undefined;n=avant.get(n))l.push(N[n])
+ l.push(s.q);l.reverse();l.hors=[]
+ if(s.e>25)l.hors.push([a,s.q]);else l.unshift(a)
+ if(e.e>25)l.hors.push([e.q,b]);else l.push(b)
+ return garder(l)
 }
 // Étapes à montrer : les arrêts déjà faits, puis d'où je suis jusqu'aux prochains, voiture comprise.
 function etapesCarte(n){
@@ -117,7 +147,7 @@ function peindreCarte(){
  c.parentNode.style.setProperty('--feuille',h-vh+'px')
  const traits=E.traits.map(t=>({...t,l:chemin(t.de,t.a,t.pied)}))
  const choix=tout&&page===1&&etape>0?etape-1:-1,vus=choix>=0?traits.filter(t=>t.k===choix):traits
- const reperes=[...vus.flatMap(t=>t.l),...E.arrets.filter(a=>choix<0||a.k===choix).map(a=>surCarte(a.xy)),...(E.moi&&choix<1?[surCarte(E.moi)]:[])]
+ const reperes=[...vus.flatMap(t=>[...t.l,...t.l.hors.flat()]),...E.arrets.filter(a=>choix<0||a.k===choix).map(a=>surCarte(a.xy)),...(E.moi&&choix<1?[surCarte(E.moi)]:[])]
  if(!reperes.length)reperes.push(surCarte([50.6405,5.5718]))
  // Vue d'ensemble : cadrer le gros de la tournée ; les points très éloignés restent signalés au bord.
  let vue=reperes
@@ -164,7 +194,7 @@ function peindreCarte(){
   occupe.push(b);g.save();g.translate(px,py);g.rotate(a);ecrire(nom);g.restore()
  }
  // Trajet : passé en gris, à venir en foncé, étape en cours en couleur. Pointillés : à pied.
- const tracer=(l,coul,larg,pied,lisere=3.5)=>{for(const passe of [1,0]){g.beginPath();l.forEach((p,j)=>j?g.lineTo(X(p),Y(p)):g.moveTo(X(p),Y(p)));g.setLineDash(pied?[.1,larg*1.85]:[]);g.strokeStyle=passe?C.lisere:coul;g.lineWidth=larg+(passe?lisere:0);g.stroke()}g.setLineDash([])}
+ const tracer=(l,coul,larg,pied,lisere=3.5)=>{for(const passe of [1,0]){g.beginPath();l.forEach((p,j)=>j?g.lineTo(X(p),Y(p)):g.moveTo(X(p),Y(p)));g.setLineDash(pied?[.1,larg*1.85]:[]);g.strokeStyle=passe?C.lisere:coul;g.lineWidth=larg+(passe?lisere:0);g.stroke()}g.setLineDash([]);if(l.hors)for(const h of l.hors)tracer(h,coul,larg*.75,true,lisere*.7)}
  const vif=choix<0?0:choix
  if(E.faits.length>1)for(let i=1;i<E.faits.length;i++)tracer(chemin(E.faits[i-1].xy,E.faits[i].xy,dist(E.faits[i-1].xy,E.faits[i].xy)<1.2),C.fait,2.4,false,2)
  for(const t of traits)if(t.k!==vif||(tout&&page!==1)){g.globalAlpha=choix>=0?.35:1;tracer(t.l,C.plus,tout?3.2:4,t.pied,2.4)}
