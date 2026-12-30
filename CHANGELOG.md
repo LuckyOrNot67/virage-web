@@ -2,6 +2,16 @@
 
 Format : date, ce qui change pour l'utilisateur, notes techniques, migration éventuelle.
 
+## 30 décembre 2026 — feuille de mercredi et jeudi (sur la branche, pas encore en ligne)
+
+- Nouveau jour : jeudi 31. Les 22 arrêts de la feuille sont ajoutés : 12 mercredi, 10 jeudi. Les lignes d'un même établissement forment un seul arrêt.
+- Supports à poser affichés partout : OXY, HYDRO, SHOWER, et LARGE. Un support non fait se coche à la validation et apparaît dans le récap.
+- « Reprendre les points en retard » : les points non faits des jours précédents sont replacés en un geste, chacun un jour où l'établissement est ouvert. Rien ne bouge sans ton accord.
+- Horaires vérifiés : Zinc fermé du lundi au mercredi, Histoire Sans Faim et La Bambola corrigés, La Truffe au Pif et Rock'n Roses à confirmer.
+- La carte couvre toute la région, de Visé à Neupré et Heusy.
+- Un point fermé toute la journée ne brouille plus l'ordre des autres.
+- Technique : jeudi porte l'indice 4, « Exclus » garde l'indice 3, donc aucune donnée enregistrée ne change. Champ `supports` ajouté aux points, marqueur `feuille-30-31-v1`, ajout des seuls points absents. `carte.js` passe à 315 ko.
+
 ## 29 décembre 2026 — clair, sombre et moins de détours (en ligne sur Virage Test)
 
 - Version claire et version sombre, carte comprise. Suit l'iPhone, ou choix fixe dans Récap › Apparence.

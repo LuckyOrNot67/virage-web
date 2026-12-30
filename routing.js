@@ -37,7 +37,7 @@ async function lookup(d){
 let trajetsEnCours=false
 async function completerTrajets(){
  const ajout={}
- for(const p of pts)if(p.day<3&&p.addr&&!TR.noeuds[p.addr]&&db.places?.[p.addr])ajout[p.addr]=db.places[p.addr]
+ for(const p of pts)if(p.day!==EXCLUS&&p.addr&&!TR.noeuds[p.addr]&&db.places?.[p.addr])ajout[p.addr]=db.places[p.addr]
  const actifs=new Set(pts.map(p=>p.addr)),noeuds=Object.fromEntries([...Object.entries(TR.noeuds).filter(([a])=>a.startsWith('P:')||actifs.has(a)),...Object.entries(ajout)])
  const l=Object.values(noeuds);if(!Object.keys(ajout).length||l.length>100||trajetsEnCours||!navigator.onLine)return
  trajetsEnCours=true
@@ -51,7 +51,7 @@ async function completerTrajets(){
   const auto=await table('car','driving','duration,distance'),plat=(m,f)=>m.map(r=>r.map(v=>Math.round(v/f)))
   TR={base:TRAJETS.date,noeuds,pied:plat(pied.durations,6),auto:plat(auto.durations,6),km:plat(auto.distances,100)}
   localStorage.setItem('virage-trajets',JSON.stringify(TR));Moteur.charger(TR);routeCache=null
-  for(const d of [0,1,2])if(db.sessions[d])delete db.sessions[d].optCle
+  for(const d of JOURS)if(db.sessions[d])delete db.sessions[d].optCle
   save();refreshRoute()
  }catch{}
  trajetsEnCours=false
@@ -178,7 +178,7 @@ function gpsSwitch(){
  db.gpsEnabled=!db.gpsEnabled;save();connect();render()
 }
 const regles=source.regles||{}
-const duree=p=>regles.durees?.[p.id]||(p.f2f?10:7)
+const duree=p=>regles.durees?.[p.id]||(p.f2f?10:7+2*Math.max(0,(p.supports?.length||0)-1))
 const nomJour=d=>(days[d]||'').split(' ')[0].toLowerCase()
 // Heure de travail : jusqu'à 5h du matin, on est encore dans la journée commencée la veille.
 const DEBUT_JOUR=300
@@ -219,7 +219,7 @@ function debutJour(d,l){
 function situationPrevue(d,l=pts.filter(p=>p.day===d&&p.status==='À faire')){return {...situation(d,l),depart:debutJour(d,l),voiture:null,xy:null}}
 function joursAJour(){
  const faits=[]
- for(let d=shiftDay;d<3;d++){
+ for(const d of JOURS.filter(d=>d>=shiftDay)){
   const s=session(d),k=cleJour(d);if(s.optCle===k||s.state==='end')continue
   if(d===shiftDay&&s.state){
    if(s.state==='on'&&!locating()&&recalculer('Suite recalculée après un changement',{fort:true}))faits.push(d)
@@ -350,11 +350,11 @@ function boucle(){
 }
 function materiel(l){
  const n=f=>l.filter(f).length,x=(k,t)=>k?k+' '+t+(k>1?'s':''):''
- return [x(n(c=>c.p.facing==='Oui'),'panier'),x(n(c=>c.p.facing==='À confirmer'),'panier')&&x(n(c=>c.p.facing==='À confirmer'),'panier')+' à vérifier','cartes pour '+l.length+(l.length>1?' arrêts':' arrêt'),n(c=>c.p.f2f)?'affiches F2F pour '+n(c=>c.p.f2f):''].filter(Boolean).join(' · ')
+ return [x(n(c=>c.p.facing==='Oui'),'panier'),x(n(c=>c.p.facing==='À confirmer'),'panier')&&x(n(c=>c.p.facing==='À confirmer'),'panier')+' à vérifier',x(n(c=>!c.p.supports),'arrêt')&&'cartes pour '+x(n(c=>!c.p.supports),'arrêt'),...['OXY','HYDRO','SHOWER','LARGE'].map(t=>n(c=>c.p.supports?.includes(t))?n(c=>c.p.supports?.includes(t))+' '+t:''),n(c=>c.p.f2f)?'affiches F2F pour '+n(c=>c.p.f2f):''].filter(Boolean).join(' · ')
 }
 // Meilleure insertion dans une autre journée. Rien n'est inventé : null si aucun créneau connu.
 function passageAutreJour(p,d){
- if(d>2||!days[d]||/exclus/i.test(days[d]))return null
+ if(!JOURS.includes(d))return null
  const autres=pts.filter(q=>q.day===d&&q.status==='À faire'&&q.id!==p.id),live=d===shiftDay&&session().state==='on'
  const q={...p,day:d,fixed:false,until:'',later:0,time:seed.find(x=>x.id===p.id)?.time||p.time}
  const S=live?situation(d,[...autres,q]):situationPrevue(d,[...autres,q])
@@ -362,7 +362,7 @@ function passageAutreJour(p,d){
  let mieux=null
  for(let k=0;k<=base.length;k++){
   const sim=Moteur.simuler(S,[...base.slice(0,k),p.id,...base.slice(k)]),e=sim.etapes.find(x=>x.id===p.id)
-  if(e&&sim.manques.length<=avant.manques.length&&(!mieux||sim.cout<mieux.cout))mieux={cout:sim.cout,m:e.passage,plus:sim.fin-avant.fin}
+  if(e&&sim.manques.length<=avant.manques.length&&(!mieux||sim.cout<mieux.cout))mieux={ordre:[...base.slice(0,k),p.id,...base.slice(k)],cout:sim.cout,m:e.passage,plus:sim.fin-avant.fin}
  }
  return mieux&&{...mieux,incertain:auMoteur(q,d).incertain}
 }
@@ -370,7 +370,7 @@ function passageAutreJour(p,d){
 function opportunites(){
  const r=plan();if(!r||session().state!=='on')return []
  const refus=session().refus||[],reperes=[r.S.xy,...r.result.slice(0,2).map(c=>c.loc)].filter(Boolean)
- const proches=pts.filter(p=>p.day>shiftDay&&p.day<3&&p.status==='À faire'&&!p.fixed&&!refus.includes(p.id)&&geo(p)&&reperes.some(x=>dist(x,geo(p))<.5))
+ const proches=pts.filter(p=>p.day>shiftDay&&p.day!==EXCLUS&&p.status==='À faire'&&!p.fixed&&!refus.includes(p.id)&&geo(p)&&reperes.some(x=>dist(x,geo(p))<.5))
  const pris=[]
  for(const p of proches){
   const q=auMoteur(p,shiftDay);if(q.incertain)continue
@@ -448,12 +448,12 @@ function reorganiser(){
 function propositionsJours(){
  joursAJour()
  const l=[]
- for(let d=shiftDay;d<3;d++){
+ for(const d of JOURS.filter(d=>d>=shiftDay)){
   const live=d===shiftDay&&session().state==='on',autres=pts.filter(p=>p.day===d&&p.status==='À faire');if(!autres.length)continue
   let manques
   if(live)manques=(plan()?.missed||[]).map(c=>c.p.id)
   else manques=session(d).impossibles||[]
-  for(const id of manques)for(let e=shiftDay;e<3;e++)if(e!==d){const v=passageAutreJour(point(id),e);if(v){l.push({id,d:e,m:v.m});break}}
+  for(const id of manques)for(const e of JOURS.filter(e=>e>=shiftDay))if(e!==d){const v=passageAutreJour(point(id),e);if(v){l.push({id,d:e,m:v.m});break}}
  }
  return l
 }
@@ -473,7 +473,8 @@ function fitHome(){
  if(trop()&&l.length)l.pop().hidden=true
  const s=e.querySelector('.suite');if(s)s.hidden=!l.length
 }
-window.addEventListener('resize',()=>{fitHome();peindreCarte()})
+// L'écran peut changer de taille pendant le chargement, avant que la carte soit prête.
+window.addEventListener('resize',()=>{if(typeof peindreCarte!=='function')return;fitHome();peindreCarte()})
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden&&session().state==='on'){if(db.gpsEnabled){gpsDemande=0;if(gpsMsg==='Accès GPS refusé'||watch===null)connect();else{ecouter();demanderPosition()}}refreshRoute()}
 })

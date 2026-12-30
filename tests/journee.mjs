@@ -43,17 +43,18 @@ async function journee() {
   }
   const f = await p.evaluate(() => ({ reste: pts.filter(q => q.day === 1 && q.status === 'À faire').map(q => q.id), t: clock(), taille: JSON.stringify(db).length }))
   console.log(trace.join(' | '))
-  dire(!f.reste.length && !p.erreurs.length, `Journée de 31 points avec 4 imprévus et des retards : terminée à ${f.t}, ${f.reste.length} oublié ${f.reste} (${Math.round(f.taille / 1000)} ko) ${p.erreurs[0] || ''}`)
+  // Zinc et Histoire Sans Faim sont fermés le mardi : ils restent à faire, jamais visités.
+  dire(f.reste.sort().join() === '31,49' && !p.erreurs.length, `Journée de 31 points avec 4 imprévus et des retards : terminée à ${f.t}, fermés le mardi et gardés : ${f.reste} (${Math.round(f.taille / 1000)} ko) ${p.erreurs[0] || ''}`)
   dire(!trace.some(x => /PORTE/.test(x)), 'Aucun passage devant une porte fermée selon les horaires connus')
 }
 async function compat() {
-  const etat = () => JSON.stringify([db.points.map(p => [p.id, p.day, p.status, p.plannedDay ?? null]).sort((a, b) => a[0] - b[0]), db.logs.filter(l => l.result).map(l => [l.id, l.result, l.time])])
+  const etat = () => JSON.stringify([db.points.filter(p => p.id < 200).map(p => [p.id, p.day, p.status, p.plannedDay ?? null]).sort((a, b) => a[0] - b[0]), db.logs.filter(l => l.result).map(l => [l.id, l.result, l.time])])
   const p = await ouvrir('ancien', '2026-12-29T10:00:00+01:00')
   await p.click('text=Démarrer le shift'); await p.clock.runFor(3000)
   const lire = () => p.evaluate(etat), valider = id => p.evaluate(id => { validatePoint(id); document.querySelector('#memo').value = 'note ' + id; document.querySelector('#withNote').requestSubmit() }, id)
   await valider(14); await valider(30); await p.evaluate(() => { reschedule(11); reschedule(28, '19:00') }); const a = await lire()
   await p.goto(url('nouveau')); await p.clock.runFor(3000)
-  dire(a === await lire() && await p.evaluate(() => session().state === 'on' && plan().result.length === 30 && point(28).time === '19:00'), 'Version en ligne → nouvelle version en plein shift : tout est repris')
+  dire(a === await lire() && await p.evaluate(() => session().state === 'on' && plan().result.length === 28 && point(28).time === '19:00'), 'Version en ligne → nouvelle version en plein shift : tout est repris')
   await valider(13); await p.evaluate(() => reschedule(pending()[0].id)); const b = await lire()
   await p.goto(url('ancien')); await p.clock.runFor(3000)
   dire(b === await lire() && await p.evaluate(() => point(13).status === 'Validé' && pending().length > 0) && !p.erreurs.length, 'Retour à la version en ligne : progression toujours lisible')

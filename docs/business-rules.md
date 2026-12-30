@@ -120,7 +120,7 @@ L'historique complet reste personnel et séparé.
 
 ## Durées de départ
 
-Classique 7 min, F2F 10, Kinepolis Palace 20, Kinepolis Rocourt 35, stationnement 10. À remplacer progressivement par les durées réelles, trajet et mission séparés.
+Classique 7 min, plus 2 min par support au-delà du premier (estimation), F2F 10, Kinepolis Palace 20, Kinepolis Rocourt 35, stationnement 10. À remplacer progressivement par les durées réelles, trajet et mission séparés.
 
 ## Import des feuilles
 
@@ -135,3 +135,12 @@ Référence en fin de lundi, vérifiée dans le code. Une progression plus réce
 - Mardi, 31 à faire : 2, 5, 6, 8 à 25, 27, 28, 29, 31, 40, 45, 49, 52, 54, 55.
 - Mercredi, 4 à faire : 26, 30, puis le soir 42 avant 43.
 - Exclus : 3, 4, 7, 41.
+
+### Feuille des 30 et 31 décembre
+
+Numéro de l'arrêt = 200 + première ligne de la feuille. Lignes barrées, jamais ajoutées : 8, 9, 11, 12, 32, 33.
+
+- Mercredi : 203, 207, 210, 220, 223, 224, 225, 226, 227, 229, 230, 234, avec les 4 points prévus et les restes de mardi.
+- Jeudi : 201, 204, 213, 214, 217, 221, 236, 237, 239, 242. Fermetures avancées possibles le 31.
+- Supports : OXY = affiches, HYDRO = écran publicitaire, SHOWER = shampoing. Garder ces mots. Pas de panier ni de cartes pour ces arrêts.
+- Avant d'ajouter un établissement, vérifier ses jours de fermeture et une éventuelle fermeture temporaire.

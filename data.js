@@ -1,4 +1,6 @@
-const days=['Lundi 28','Mardi 29','Mercredi 30','Exclus']
+// L'indice 3 reste celui des points exclus : le jeudi, ajouté après, porte l'indice 4 pour ne changer aucune donnée enregistrée.
+const days=['Lundi 28','Mardi 29','Mercredi 30','Exclus','Jeudi 31']
+const EXCLUS=3,JOURS=days.map((_,i)=>i).filter(i=>i!==EXCLUS),joursApres=d=>JOURS.filter(i=>i>d),jourSuivant=d=>joursApres(d)[0]??-1
 const liege={
  "points": [
   {
@@ -908,6 +910,41 @@ const liege={
   ]
  }
 }
+// Feuille des 30 et 31 décembre. Numéro = 200 + première ligne de la feuille ; les lignes d'un même lieu forment un seul arrêt.
+// Horaires relevés le 30 décembre 2026 sur les sites des clubs, à défaut dans un annuaire (« à confirmer »).
+const feuille30=[
+ {"id":201,"time":"11:20","name":"Evolution Wellness Club Visé","addr":"Allée Verte 101, 4600 Visé","hours":"9h–22h","note":"Hydro digital · 31/12 : horaire à confirmer par téléphone","park":"","day":4,"status":"À faire","facing":"Non","supports":["OXY","HYDRO"],"tel":"043742422"},
+ {"id":203,"time":"18:00","name":"BE4FIT","addr":"Visé Voie 204, 4041 Vottem","hours":"9h30–12h30 / 17h–20h · à confirmer","note":"Heures avec accueil, sinon accès membres","park":"","day":2,"status":"À faire","facing":"Non","supports":["OXY"],"tel":"042270008"},
+ {"id":204,"time":"12:20","name":"Cap Fitness","addr":"Rue d’Abhooz 31, 4040 Herstal","hours":"9h–21h","note":"6 hommes + 6 femmes · Photo · 31/12 : horaire à confirmer par téléphone","park":"","day":4,"status":"À faire","facing":"Non","supports":["OXY","HYDRO","SHOWER"],"tel":"042483900"},
+ {"id":207,"time":"18:20","name":"Smash 51","addr":"Rue Provinciale 51, 4042 Herstal","hours":"10h–22h","note":"","park":"","day":2,"status":"À faire","facing":"Non","supports":["OXY"],"tel":"042783172"},
+ {"id":210,"time":"17:40","name":"R.F.C.L. Tennis Club Rocourt","addr":"Chaussée de Tongres 292, 4000 Liège","hours":"17h–23h · fin à confirmer","note":"De novembre à avril : dès 17h","park":"","day":2,"status":"À faire","facing":"Non","supports":["OXY"],"tel":"042460439"},
+ {"id":213,"time":"08:30","name":"Condroz Fit","addr":"Route du Condroz 105/1, 4120 Neupré","hours":"8h30–22h","note":"31/12 : horaire à confirmer par téléphone","park":"","day":4,"status":"À faire","facing":"Non","supports":["OXY"],"tel":"0455130625"},
+ {"id":214,"time":"09:00","name":"Kineo Angleur","addr":"Rue du Vieux-Frêne 9, 4031 Angleur","hours":"9h–22h","note":"Pas Gaia · 31/12 : horaire à confirmer par téléphone","park":"","day":4,"status":"À faire","facing":"Non","supports":["OXY","HYDRO","SHOWER"],"tel":"043384444"},
+ {"id":217,"time":"09:25","name":"Fun Gym","addr":"Rue de Sauheid 10, 4032 Chênée","hours":"9h–21h30","note":"Hydro digital · Photo · 31/12 : horaire à confirmer par téléphone","park":"","day":4,"status":"À faire","facing":"Non","supports":["OXY","HYDRO","LARGE"],"tel":"043660883"},
+ {"id":220,"time":"10:00","name":"Promosport","addr":"Avenue de Péville 176, 4030 Grivegnée","hours":"À confirmer","note":"Accès : voir ta feuille","park":"","day":2,"status":"À faire","facing":"Non","supports":["OXY"]},
+ {"id":221,"time":"09:40","name":"Ideal Fitness","addr":"Voie de Liège 150, 4053 Embourg","hours":"9h–21h","note":"31/12 : horaire à confirmer par téléphone","park":"","day":4,"status":"À faire","facing":"Non","supports":["OXY","HYDRO"],"tel":"+32467075195"},
+ {"id":223,"time":"12:00","name":"L’Éléphant","addr":"Avenue Albert Ier 89, 4030 Grivegnée","hours":"12h–23h","note":"","park":"","day":2,"status":"À faire","facing":"Non","supports":["OXY"],"tel":"043411442"},
+ {"id":224,"time":"12:10","name":"Top Rock","addr":"Rue de Spa 1, 4020 Liège","hours":"12h–23h","note":"","park":"","day":2,"status":"À faire","facing":"Non","supports":["OXY"],"tel":"043411442"},
+ {"id":225,"time":"11:50","name":"Isatis","addr":"Avenue Albert Ier 111, 4030 Grivegnée","hours":"9h–23h","note":"N° 11 sur la feuille, 111 sur leur site","park":"","day":2,"status":"À faire","facing":"Non","supports":["OXY"]},
+ {"id":226,"time":"10:30","name":"Jena Tennis","addr":"Rue de la Scierie 16, 4000 Liège","hours":"10h–22h","note":"","park":"","day":2,"status":"À faire","facing":"Non","supports":["OXY"],"tel":"042266650"},
+ {"id":227,"time":"10:45","name":"Squash 22","addr":"Rue des Vingt-Deux 33, 4000 Liège","hours":"10h–01h","note":"Même entrée qu’Evolution Wellness Club 22","park":"","day":2,"status":"À faire","facing":"Non","supports":["OXY","HYDRO"],"tel":"042532555"},
+ {"id":229,"time":"10:50","name":"Evolution Wellness Club 22","addr":"Rue des Vingt-Deux 33, 4000 Liège","hours":"9h–21h30","note":"Même entrée que Squash 22","park":"","day":2,"status":"À faire","facing":"Non","supports":["OXY"]},
+ {"id":230,"time":"11:05","name":"Kineo Liège","addr":"Esplanade de l’Europe 2, 4020 Liège","hours":"9h–21h","note":"Pas Gaia · Hôtel Van der Valk, 2e étage","park":"","day":2,"status":"À faire","facing":"Non","supports":["OXY","SHOWER"],"tel":"042441203"},
+ {"id":234,"time":"15:00","name":"Bayards Sports","addr":"Rue des Bayards 35, 4000 Liège","hours":"9h–23h","note":"","park":"","day":2,"status":"À faire","facing":"Non","supports":["OXY","HYDRO"],"tel":"042274126"},
+ {"id":236,"time":"12:00","name":"Magic Fitness","addr":"Rue du Crucifix 61, 4040 Herstal","hours":"9h–21h","note":"31/12 : horaire à confirmer par téléphone","park":"","day":4,"status":"À faire","facing":"Non","supports":["OXY"],"tel":"042642390"},
+ {"id":237,"time":"10:30","name":"TC Form","addr":"Haute Chaineux 36, 4650 Chaineux","hours":"10h–22h","note":"31/12 : horaire à confirmer par téléphone","park":"","day":4,"status":"À faire","facing":"Non","supports":["OXY","HYDRO"],"tel":"087678582"},
+ {"id":239,"time":"10:10","name":"Kineo Heusy","addr":"Drève de Maison Bois 6, 4802 Heusy","hours":"9h–22h","note":"Pas Gaia · 31/12 : horaire à confirmer par téléphone","park":"","day":4,"status":"À faire","facing":"Non","supports":["OXY","HYDRO","SHOWER"],"tel":"087646166"},
+ {"id":242,"time":"11:00","name":"Kineo Barchon","addr":"Rue Légipont 11, 4671 Barchon","hours":"9h–22h","note":"Pas Gaia · Photo · 31/12 : horaire à confirmer par téléphone","park":"","day":4,"status":"À faire","facing":"Non","supports":["OXY","HYDRO","SHOWER"],"tel":"043624446"}
+]
+// Horaires corrigés après vérification : [point, horaire d'origine, correction].
+const horaires30=[
+ [31,'À confirmer',{hours:'10h–22h · à confirmer',note:'Fermé lundi, mardi et mercredi · Signalé temporairement fermé : appeler avant'}],
+ [49,'18h–22h30',{hours:'18h–22h30 · à confirmer',note:'Fermé lundi et mardi · Signalé temporairement fermé : appeler avant'}],
+ [28,'18h–22h30',{hours:'12h–14h30 / 18h–22h30',note:'Fermé lundi'}],
+ [30,'8h30–15h15',{hours:'8h30–15h15 · à confirmer',tel:'043421618'}],
+ [43,'16h–04h',{hours:'17h–04h · à confirmer'}]
+]
+liege.points.push(...feuille30)
 // Règles propres à cette tournée : le moteur ne connaît aucun numéro.
 liege.regles={dernier:[1],avant:[[42,43]],durees:{1:35,48:20},pasEnPremier:{0:[35]}}
 const lireStock=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}}
@@ -918,7 +955,7 @@ async function loadTrip(file){
  const v=JSON.parse(await file.text()),ids=new Set()
  if(!v.points?.length||!Array.isArray(v.points))throw Error()
  for(const q of v.points){
- if(!Number.isSafeInteger(q.id)||ids.has(q.id)||![0,1,2,3].includes(q.day)||!q.name||!q.addr||!/^([0-2]\d:[0-5]\d)?$/.test(q.time)||!/^[a-zA-Z0-9]*$/.test(q.park||'')||!/^\+?\d*$/.test(q.tel||'')||Object.values(q).some(x=>/[<>"\\]/.test(String(x))))throw Error()
+ if(!Number.isSafeInteger(q.id)||ids.has(q.id)||![0,1,2,3,4].includes(q.day)||!q.name||!q.addr||!/^([0-2]\d:[0-5]\d)?$/.test(q.time)||!/^[a-zA-Z0-9]*$/.test(q.park||'')||!/^\+?\d*$/.test(q.tel||'')||Object.values(q).some(x=>/[<>"\\]/.test(String(x))))throw Error()
  ids.add(q.id)
  }
  if(Object.values(v.parks||{}).some(s=>/[<>"\\]/.test(String(s))))throw Error()

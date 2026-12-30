@@ -4,7 +4,7 @@ const I=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="curr
 const clock=()=>new Date().toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels'}),key='virage-liege-20261228'
 // Date de travail : la nuit appartient à la journée commencée la veille, jusqu'à 5h.
 const dateTravail=(t=Date.now())=>new Date(t-5*3600000).toLocaleDateString('sv-SE',{timeZone:'Europe/Brussels'})
-const DATES=source.dates||['2026-12-28','2026-12-29','2026-12-30']
+const DATES=source.dates||['2026-12-28','2026-12-29','2026-12-30','','2026-12-31']
 function jourCalendaire(){const d=dateTravail(),i=DATES.indexOf(d);return i>=0?i:d>DATES.at(-1)?DATES.length-1:0}
 let db=chargerDb()||{points:seed.map(p=>({...p})),logs:[],tracks:[[],[],[],[]],applied:[],sessions:{}},pts=db.points,day=jourCalendaire(),page=0,watch=null,tracking=-1,timer,filter='',lastFix=null
 if(db.gpsEnabled===undefined)db.gpsEnabled=true
@@ -89,6 +89,7 @@ restoreMonday()
 
 function kit(p,short=false){
  if(p.day===3)return ''
+ if(p.supports)return '<p class="besoin">'+supports(p)+'</p>'
  const no=p.facing==='Non',maybe=p.facing==='À confirmer'
  return '<span class="kit '+(no?'cards':maybe?'checkkit':'')+'">'+(short?'':'Full facing · '+esc(p.facing)+' · ')+(no?'Cartes seules':maybe?'Panier à vérifier':'Panier + cartes')+'</span>'
 }
@@ -135,6 +136,13 @@ function suggestion(){
  const s=session(day),h=Object.values(s.prevu||{});if(!h.length)return ''
  const first=Math.min(...h),finish=s.finPrevue
  return '<div class="doux">Premier arrêt conseillé à <b>'+hm(first).replace(':','h')+'</b> · Fin vers <b>'+hm(Math.ceil(finish/15)*15).replace(':','h')+'</b></div>'
+}
+// Feuille des 30 et 31 décembre : ajoutée une seule fois, sans toucher aux points déjà présents.
+if(source===liege&&!db.applied.includes('feuille-30-31-v1')){
+ for(const q of feuille30)if(!point(q.id))pts.push({...q})
+ // Horaires vérifiés le 30 décembre : seulement si l'ancien horaire d'origine n'a pas été modifié à la main.
+ for(const [id,avant,change] of horaires30){const p=point(id);if(p&&p.status==='À faire'&&p.hours===avant){const {note,...reste}=change;Object.assign(p,reste);if(note&&!(p.note||'').includes(note))p.note=[p.note,note].filter(Boolean).join(' · ')}}
+ db.applied.push('feuille-30-31-v1');save()
 }
 // Repair only recorded field actions from this tour, never infer visits from the plan.
 if(!db.applied.includes('workday-r9')){
@@ -208,7 +216,7 @@ function cloreHeure(v){
  cloreOubli(s.start+depuis*60000)
 }
 function endShift(){show('Terminer le shift ?','<p class="thin">Le chrono s’arrêtera et ton récap restera disponible. Tu pourras reprendre ce shift.</p><button class="wide primary" onclick="shift(\'end\')">Terminer maintenant</button><button class="wide" onclick="modal.close()">Annuler</button>')}
-function pickDay(){show('Choisir la tournée',days.slice(0,3).map((d,i)=>'<button class="wide" onclick="shiftDay='+i+';modal.close();go('+i+',0)">'+d+' décembre</button>').join(''))}
+function pickDay(){show('Choisir la tournée',JOURS.map(i=>'<button class="wide" onclick="shiftDay='+i+';modal.close();go('+i+',0)">'+days[i]+' décembre</button>').join(''))}
 function forecasts(){return liveDay()?plan()?.calc||{}:{}}
 function eta(p){if(!liveDay()){const s=session(p.day),m=s.state?null:s.prevu?.[p.id];return m!=null?hm(m):p.fixed?p.time:''}return '<span data-eta="'+p.id+'">'+p.time+'</span>'}
 let lastMinute=clock()
@@ -277,8 +285,8 @@ function annulerDernier(id){
 }
 function decide(id,state){
  const p=point(id),early=p.day===workDay()&&deferred(p)&&state==='Validé'
- const missions=state==='Validé'?[...(p.facing!=='Non'?['Panier']:[]),'Cartes',...(p.f2f?['Affiches F2F']:[])]:[]
- show(state==='Fermé'?'Marquer comme fermé':early?'Valider en avance ?':'Valider le passage','<p class="sheetPlace">'+esc(p.name)+(p.day!==workDay()?' · Compté sur '+days[workDay()].toLowerCase():'')+(early?' · prévu dès '+p.time:'')+'</p>'+posters(p)+'<form id="withNote"><label for="memo">Ajouter une note <span>(facultatif)</span></label><textarea id="memo" rows="3" placeholder="'+(state==='Fermé'?'Ex. fermé jusqu’au 3 janvier':'Une précision pour le récap…')+'"></textarea>'+(missions.length>1?'<details class="partiel"><summary>Fait en partie seulement</summary><div class="puces">'+missions.map(m=>'<label><input type="checkbox" name="reste" value="'+m+'">'+m+' non fait</label>').join('')+'</div></details>':'')+'<button class="primary wide">Continuer</button></form>')
+ const missions=state==='Validé'?[...(p.facing!=='Non'?['Panier']:[]),'Cartes',...(p.f2f?['Affiches F2F']:[])]:[],aFaire=p.supports&&state==='Validé'?p.supports:missions
+ show(state==='Fermé'?'Marquer comme fermé':early?'Valider en avance ?':'Valider le passage','<p class="sheetPlace">'+esc(p.name)+(p.day!==workDay()?' · Compté sur '+days[workDay()].toLowerCase():'')+(early?' · prévu dès '+p.time:'')+'</p>'+posters(p)+'<form id="withNote"><label for="memo">Ajouter une note <span>(facultatif)</span></label><textarea id="memo" rows="3" placeholder="'+(state==='Fermé'?'Ex. fermé jusqu’au 3 janvier':'Une précision pour le récap…')+'"></textarea>'+(aFaire.length>1?'<details class="partiel"><summary>Fait en partie seulement</summary><div class="puces">'+aFaire.map(m=>'<label><input type="checkbox" name="reste" value="'+m+'">'+m+' non fait</label>').join('')+'</div></details>':'')+'<button class="primary wide">Continuer</button></form>')
  $('withNote').onsubmit=e=>{
   e.preventDefault()
   const cross=p.day!==workDay(),reste=[...new FormData(e.target).getAll('reste')]
@@ -290,12 +298,12 @@ function decide(id,state){
 const MOTIFS={no_parking:'Pas de place',busy:'Trop de monde',come_back:'On me demande de repasser',material:'Matériel manquant'}
 let motif=''
 function move(id){
- const p=point(id),d=p.day+1;motif=''
+ const p=point(id),d=jourSuivant(p.day);motif=''
  const choice=(icon,title,sub,action)=>'<button class="sheetOption" '+(action?'onclick="'+action+'"':'disabled')+'><span>'+I(icon)+'</span><span><b>'+title+'</b><small>'+sub+'</small></span>'+I('chev')+'</button>'
  show('Replanifier','<p class="sheetPlace">'+esc(p.name)+'</p><div class="puces" role="group" aria-label="Motif facultatif">'+Object.entries(MOTIFS).map(([k,t])=>'<button type="button" aria-pressed="false" onclick="choisirMotif(this,\''+k+'\')">'+t+'</button>').join('')+'</div><div class="sheetChoices">'+
  choice('track','Automatiquement','Toute la suite est réorganisée','reschedule('+id+')')+
  choice('time','À partir de…','Choisir une heure par demi-heure','chooseHour('+id+')')+
- choice('plan',d<3?nomJour(d)[0].toUpperCase()+nomJour(d).slice(1):'Le lendemain',d<3?'Inséré au meilleur moment de la journée':'Fin de la tournée',d<3?'tomorrow('+id+')':'')+
+ choice('plan',d>0?nomJour(d)[0].toUpperCase()+nomJour(d).slice(1):'Le lendemain',d>0?'Inséré au meilleur moment de la journée':'Fin de la tournée',d>0?'tomorrow('+id+')':'')+
  '</div><p id="laterError" role="alert"></p>')
 }
 function choisirMotif(b,k){const actif=motif===k;for(const x of b.parentElement.children)x.setAttribute('aria-pressed','false');motif=actif?'':k;b.setAttribute('aria-pressed',String(!actif))}
@@ -307,26 +315,55 @@ function chooseHour(id){
  show('À partir de…','<button class="flat sheetBack" onclick="move('+id+')">‹ Replanifier</button><p class="sheetPlace">'+esc(p.name)+' · '+esc(p.hours)+'</p><p class="thin">'+(options?'L’heure la plus tôt possible. Le passage suivra les ouvertures et le trajet.':'Plus de créneau disponible ce jour-là. Reviens en arrière pour choisir un autre jour.')+'</p><p id="laterError" role="alert"></p><div class="slotGrid">'+options+'</div>')
 }
 function tomorrow(id){
- const p=point(id),d=p.day+1
- if(d>2||p.status!=='À faire')return
+ const p=point(id),d=jourSuivant(p.day)
+ if(d<0||p.status!=='À faire')return
  if(passageAutreJour(p,d))return reporterJour(id,d)
  // Impossible demain : dire pourquoi et chercher une autre possibilité.
  const ferme=Moteur.plages(p.hours,{jour:nomJour(d),note:p.note}).ferme,autres=[]
- for(let e=d+1;e<3;e++){const v=passageAutreJour(p,e);if(v)autres.push('<button class="wide" onclick="reporterJour('+id+','+e+')">'+nomJour(e)+' vers '+hm(v.m)+'</button>')}
+ for(const e of joursApres(d)){const v=passageAutreJour(p,e);if(v)autres.push('<button class="wide" onclick="reporterJour('+id+','+e+')">'+nomJour(e)+' vers '+hm(v.m)+'</button>')}
  const soir=p.day===shiftDay&&slot({...p,fixed:false,until:''},maintenant()+60)
  if(soir&&soir.end)autres.push('<button class="wide" onclick="chooseHour('+id+')">Plus tard aujourd’hui, dès '+hm(soir.m)+'</button>')
  show(ferme?'Fermé '+nomJour(d):'Pas de place '+nomJour(d),'<p class="sheetPlace">'+esc(p.name)+' '+(ferme?'est signalé fermé ce jour-là.':'n’a pas de créneau compatible ce jour-là.')+'</p>'+(autres.length?autres.join(''):'<p>Aucune autre date connue ne convient. Le point reste où il est.</p>')+'<button class="flat wide" onclick="modal.close()">Ne rien changer</button>')
 }
-function reporterJour(id,d){
- const p=point(id),v=passageAutreJour(p,d),de=p.day
- if(!v||p.status!=='À faire')return toast('Aucun passage compatible')
- oublierArret(id)
+function changerDeJour(p,d,v){
+ oublierArret(p.id)
  Object.assign(p,{auto:true,fixed:false,noSlot:false,later:0,until:'',checkDay:v.incertain,...(motif?{motif}:{})});delete p.avance;if(p.plannedDay!=null&&p.plannedDay===d)delete p.plannedDay
  patch(p,{day:d,time:hm(v.m)},'Report automatique')
  Object.assign(db.logs.at(-1),{moved:true,targetTime:hm(v.m),memo:MOTIFS[motif]||''})
+}
+function reporterJour(id,d){
+ const p=point(id),v=passageAutreJour(p,d),de=p.day
+ if(!v||p.status!=='À faire')return toast('Aucun passage compatible')
+ changerDeJour(p,d,v)
  save();if(de===shiftDay){recalculer('Suite recalculée après un report à '+nomJour(d),{fort:true});evenement('REPLANIF_DEMAIN',{id,motif})}
  joursAJour();const m=session(d).prevu?.[id]??v.m
  finish(p.name+' · '+nomJour(d)+' vers '+hm(m)+(v.incertain?' · horaires à confirmer':''))
+}
+// Points des jours passés encore à faire : repris en un geste, jamais tout seuls.
+const restes=()=>pts.filter(p=>p.day<shiftDay&&p.day!==EXCLUS&&p.status==='À faire')
+const boutonRestes=()=>{const n=restes().length;return n?'<button class="calme" onclick="voirRestes()">Reprendre '+n+' point'+(n>1?'s':'')+' en retard</button>':''}
+function voirRestes(){
+ const l=restes()
+ show('Points en retard','<p class="sheetPlace">Pas encore faits les jours précédents. Décoche ceux que tu ne veux pas reprendre.</p><form id="formRestes"><div class="restes">'+l.map(p=>'<label><input type="checkbox" name="id" value="'+p.id+'" checked><span><b>'+esc(p.name)+'</b><small>'+nomJour(p.day)+' · '+esc(p.hours)+(p.note?' · '+esc(p.note):'')+'</small></span></label>').join('')+'</div><button class="wide primary">Reprendre dès '+nomJour(shiftDay)+'</button></form>')
+ $('formRestes').onsubmit=e=>{e.preventDefault();reprendreRestes([...new FormData(e.target).getAll('id')].map(Number))}
+}
+function reprendreRestes(ids){
+ const place=new Map(),sans=[];motif=''
+ // D'abord ceux qui ont le moins d'heures d'ouverture : ils sont les plus difficiles à placer.
+ const large=p=>auMoteur(p,shiftDay).plages.reduce((t,[a,b])=>t+b-a,0)
+ for(const p of ids.map(point).filter(p=>p?.status==='À faire'&&p.day<shiftDay).sort((a,b)=>large(a)-large(b))){
+  let ok=false
+  for(const d of [shiftDay,...joursApres(shiftDay)]){
+   const v=passageAutreJour(p,d);if(!v)continue
+   changerDeJour(p,d,v);(db.sessions[d]??={}).ordre=v.ordre
+   place.set(d,[...(place.get(d)||[]),p]);ok=true;break
+  }
+  if(!ok)sans.push(p)
+ }
+ save();if(session().state==='on'){recalculer('Points en retard repris',{fort:true});evenement('AJOUT')}
+ joursAJour();finish([...place].sort((a,b)=>a[0]-b[0]).map(([d,l])=>l.length+' point'+(l.length>1?'s':'')+' '+nomJour(d)).join(' · ')||'Aucun point déplacé')
+ const m=(d,p)=>session(d).prevu?.[p.id]
+ show('Points repris',[...place].sort((a,b)=>a[0]-b[0]).map(([d,l])=>'<h3>'+days[d]+'</h3>'+l.sort((a,b)=>(m(d,a)??9999)-(m(d,b)??9999)).map(p=>'<p class="logs">'+(m(d,p)!=null?hm(m(d,p))+' · ':'')+esc(p.name)+'</p>').join('')).join('')+(sans.length?'<h3>Sans place</h3>'+sans.map(p=>'<p class="logs">'+esc(p.name)+' · '+esc(p.hours)+(p.note?' · '+esc(p.note):'')+'</p>').join('')+'<p class="doux">Laissés à leur date : aucun créneau compatible avec leurs horaires.</p>':'')+'<button class="wide primary" onclick="modal.close()">OK</button>')
 }
 function oublierArret(id){const s=session();if(s.enRoute===id)delete s.enRoute;if(s.pin===id)delete s.pin;delete s.repere}
 function reschedule(id,from=''){
@@ -355,7 +392,7 @@ function reschedule(id,from=''){
 }
 function changeTime(id){
  let p=point(id)
- show('Modifier le jour ou l’heure','<p class="thin">'+esc(p.name)+' · Change le jour ou l’heure. L’accueil passera au prochain arrêt. Ce point restera dans la liste jusqu’à l’heure choisie.</p><form id="moveForm"><label>Jour<select name="dest">'+days.slice(0,3).map((d,i)=>'<option value="'+i+'" '+(i===day?'selected':'')+'>'+d+'</option>').join('')+'</select></label><label>Passage<input name="time" type="time" value="'+p.time+'" required></label><label>Note facultative<textarea name="note"></textarea></label><button class="primary wide">Enregistrer</button></form>')
+ show('Modifier le jour ou l’heure','<p class="thin">'+esc(p.name)+' · Change le jour ou l’heure. L’accueil passera au prochain arrêt. Ce point restera dans la liste jusqu’à l’heure choisie.</p><form id="moveForm"><label>Jour<select name="dest">'+JOURS.map(i=>'<option value="'+i+'" '+(i===day?'selected':'')+'>'+days[i]+'</option>').join('')+'</select></label><label>Passage<input name="time" type="time" value="'+p.time+'" required></label><label>Note facultative<textarea name="note"></textarea></label><button class="primary wide">Enregistrer</button></form>')
  $('moveForm').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),d=+f.get('dest'),t=f.get('time'),note=f.get('note').trim()
  if(d===shiftDay&&minute(t)<=maintenant()){
  let input=e.target.querySelector('input[type=time]')
@@ -395,7 +432,7 @@ const panneau=(html,classe='')=>'<section class="panneau '+classe+'">'+html+'</s
 function welcome(){
  const l=list().filter(p=>p.status==='À faire'),s=session(day),h=Object.values(s.prevu||{}),jour=days[day].split(' ')
  $('view').innerHTML='<div class="home">'+fondCarte('<button class="pastille" onclick="pickDay()"><b>'+days[day]+' décembre</b>'+I('bas')+'</button>')
- +panneau('<div class="chiffres"><p><b>'+l.length+'</b>arrêt'+(l.length>1?'s':'')+'</p>'+(h.length?'<p><b>'+hm(Math.min(...h))+'</b>premier arrêt</p><p><b>'+hm(Math.ceil(s.finPrevue/15)*15)+'</b>fin estimée</p>':'')+'</div><button class="depart" onclick="shift(\'on\')">'+LECTURE+'<span>Démarrer le shift</span></button>'+bandeauVersion(),'pose')+'</div>'
+ +panneau('<div class="chiffres"><p><b>'+l.length+'</b>arrêt'+(l.length>1?'s':'')+'</p>'+(h.length?'<p><b>'+hm(Math.min(...h))+'</b>premier arrêt</p><p><b>'+hm(Math.ceil(s.finPrevue/15)*15)+'</b>fin estimée</p>':'')+'</div><button class="depart" onclick="shift(\'on\')">'+LECTURE+'<span>Démarrer le shift</span></button>'+boutonRestes()+bandeauVersion(),'pose')+'</div>'
 }
 function home(a,p,n){
  if(!pts.length){$('view').innerHTML='<div class="home">'+panneau('<h2 class="nom">Ta tournée</h2><p class="doux">Importe ton fichier JSON sur cet appareil.</p><div class="cmd"><button class="plein" onclick="$(\'tripfile\').click()">Importer ma tournée</button><input id="tripfile" type="file" hidden accept=".json,application/json" onchange="loadTrip(this.files[0])"><button class="calme" onclick="edit()">Ajouter un point</button></div>')+'</div>';return}
@@ -412,7 +449,7 @@ function home(a,p,n){
  else if(running&&waiting().length)html=bandeauIci()+waitingView()
  else{
   const reste=a.filter(x=>x.status==='À faire').length,q=pause&&s.repars&&point(s.repars.id)
-  html='<h2 class="nom">'+(pause?'En pause':running?'Tournée parcourue':'Shift terminé')+'</h2><p class="doux">'+(q?'Repars à '+hm(s.repars.m)+' pour '+esc(q.name)+'.':reste?reste+' arrêt'+(reste>1?'s':'')+' à faire':'Tout est traité.')+'</p>'+bandeauVersion()+'<div class="cmd">'+(running?'':'<button class="depart" onclick="shift(\'on\')">'+LECTURE+'<span>Reprendre le shift</span></button>')+(pause?'':'<button class="calme" onclick="go(day,2)">Voir le récap</button>')+(running||pause?'<button class="calme" onclick="endShift()">Terminer le shift</button>':'<button class="calme" onclick="pickDay()">Changer de journée</button>')+'</div>'
+  html='<h2 class="nom">'+(pause?'En pause':running?'Tournée parcourue':'Shift terminé')+'</h2><p class="doux">'+(q?'Repars à '+hm(s.repars.m)+' pour '+esc(q.name)+'.':reste?reste+' arrêt'+(reste>1?'s':'')+' à faire':'Tout est traité.')+'</p>'+bandeauVersion()+'<div class="cmd">'+(running?'':'<button class="depart" onclick="shift(\'on\')">'+LECTURE+'<span>Reprendre le shift</span></button>')+(pause?boutonRestes():'<button class="calme" onclick="go(day,2)">Voir le récap</button>')+(running||pause?'<button class="calme" onclick="endShift()">Terminer le shift</button>':'<button class="calme" onclick="pickDay()">Changer de journée</button>')+'</div>'
  }
  $('view').innerHTML='<div class="home">'+fondCarte(dessus)+panneau(html,running&&p?'arret'+(feuilleBasse?' basse':''):'')+'</div>'
 }
@@ -427,10 +464,10 @@ function bandeauProche(){
   if(proches.length&&proches.map(p=>p.id).join()!==vus)setTimeout(()=>evenement('PROXIMITE',{ids:proches.map(p=>p.id)}),0)
  }
  const n=proches.length;if(!n)return ''
- return '<button class="proche" onclick="voirProches()">'+I('pin')+'<span>'+n+' établissement'+(n>1?'s':'')+' prévu'+(n>1?'s':'')+' '+(proches.every(p=>p.day===shiftDay+1)?'demain':'plus tard')+' '+(n>1?'sont':'est')+' à proximité</span>'+I('chev')+'</button>'
+ return '<button class="proche" onclick="voirProches()">'+I('pin')+'<span>'+n+' établissement'+(n>1?'s':'')+' prévu'+(n>1?'s':'')+' '+(proches.every(p=>p.day===jourSuivant(shiftDay))?'demain':'plus tard')+' '+(n>1?'sont':'est')+' à proximité</span>'+I('chev')+'</button>'
 }
 function voirProches(){
- show('À proximité','<p class="sheetPlace">Ouvert'+(proches.length>1?'s':'')+' maintenant, sans retarder la suite de plus de 20 minutes chacun.</p>'+proches.map(p=>'<p class="leg"><b>'+esc(p.name)+'</b> · '+nomJour(p.day)+' · '+esc(p.hours)+'</p>').join('')+'<button class="wide primary" onclick="avancer(true)">Les faire maintenant</button><button class="wide" onclick="avancer(false)">Garder pour '+(proches.every(p=>p.day===shiftDay+1)?'demain':'plus tard')+'</button>')
+ show('À proximité','<p class="sheetPlace">Ouvert'+(proches.length>1?'s':'')+' maintenant, sans retarder la suite de plus de 20 minutes chacun.</p>'+proches.map(p=>'<p class="leg"><b>'+esc(p.name)+'</b> · '+nomJour(p.day)+' · '+esc(p.hours)+'</p>').join('')+'<button class="wide primary" onclick="avancer(true)">Les faire maintenant</button><button class="wide" onclick="avancer(false)">Garder pour '+(proches.every(p=>p.day===jourSuivant(shiftDay))?'demain':'plus tard')+'</button>')
 }
 function avancer(oui){
  const s=session(),l=proches;proches=[];prochesCle=''
@@ -463,7 +500,8 @@ function maSituation(){
 }
 function gareIci(){const s=session();s.voiture=fresh();s.voitureSure=true;s.voitureA=clock();delete s.voitureDoute;delete s.enMain;save();recalculer('Recalculé depuis la voiture',{fort:true});evenement('VOITURE');finish('Voiture enregistrée')}
 function paniers(ok){session().sansPanier=!ok;delete session().enMain;save();recalculer(ok?'Paniers repris':'Arrêts sans panier d’abord',{fort:true});evenement('MATERIEL');finish(ok?'Paniers repris':'Arrêts sans panier placés d’abord')}
-const aPrendre=p=>p.facing==='Non'?'Cartes seules':p.facing==='À confirmer'?'Cartes · panier à vérifier':'1 panier + cartes'
+const aPrendre=p=>p.supports?supports(p):p.facing==='Non'?'Cartes seules':p.facing==='À confirmer'?'Cartes · panier à vérifier':'1 panier + cartes'
+const supports=p=>(p.supports||[]).map(x=>'<b class="etiquette sup'+x+'">'+esc(x)+'</b>').join('')
 function brief(p,ici){
  const q=encodeURIComponent(p.addr+', Belgique'),note=p.note||(p.park?'Stationnement · '+parks[p.park]:'')
  return '<div class="infos"><button class="fiche" onclick="fullPoint('+p.id+')"><b class="nom">'+esc(p.name)+'</b><span class="doux adresse">'+esc(p.addr)+'</span></button><p class="besoin">'+(p.f2f?'<b class="etiquette">F2F</b>':f2fDoute(p)?'<b class="etiquette">F2F noir ?</b>':'')+aPrendre(p)+'</p>'+(note?'<p class="note">'+esc(note)+'</p>':'')+'</div>'
@@ -482,7 +520,7 @@ function plus(id){
 function fullPoint(id){show('Fiche du point',detail(point(id))+historyFor(id))}
 function timesCard(){
  let lines=[]
- for(let i=0;i<3;i++){
+ for(const i of JOURS){
  let s=session(i),spans=s.spans?.length?horaires(s).l:s.begin?[{start:s.begin,end:s.end||(s.state==='pause'?'pause en cours':null)}]:[]
  if(spans.length)lines.push(days[i].split(' ')[0]+' : '+spans.map(v=>v.start.replace(':','h')+' – '+(v.end?v.end.replace(':','h'):'en cours')).join(' / '))
  }
@@ -494,7 +532,7 @@ function recap(){
   let l=logs.filter(l=>l.id===p.id&&(l.result||l.text.includes('Statut ·'))).at(-1)
   let memo=l?.memo??l?.text.split(' — ').slice(1).join(' — ')
   if(p.status==='Fermé'||p.status==='À revoir'||(s.state==='end'&&p.status==='À faire'))exceptions.push(p.name+' · '+({'Fermé':'Fermé','À revoir':'Passé, à revoir','À faire':'Non visité'})[p.status]+(memo?' — '+memo:''))
-  if(p.status==='Validé'&&p.reste?.length)exceptions.push(p.name+' · fait en partie, reste : '+p.reste.join(', ').toLowerCase()+(memo?' — '+memo:''))
+  if(p.status==='Validé'&&p.reste?.length)exceptions.push(p.name+' · fait en partie, reste : '+(p.supports?p.reste.join(', '):p.reste.join(', ').toLowerCase())+(memo?' — '+memo:''))
   else if(p.status==='Validé'&&(memo||p.plannedDay!=null))notes.push(p.name+(p.plannedDay!=null?(p.plannedDay>day?' · validé en avance':' · rattrapé'):'')+(memo?' — '+memo:''))
  }
  let moved=new Map()
@@ -552,7 +590,7 @@ function closedForm(id){decide(id,'Fermé')}
 
 function edit(id){let p=point(id)||{id:Math.max(100,...pts.map(x=>x.id))+1,day:day===3?0:day,status:'À faire',time:clock(),hours:'À confirmer',park:''}
 let input=(k,t,req=true)=>'<label>'+t+'<input '+(req?'required ':'')+'name="'+k+'" type="'+(k==='time'?'time':'text')+'" value="'+esc(p[k])+'"></label>'
-show(id?'Modifier le n° '+id:'Ajouter un point','<form id="editform"><div class="row"><label class="grow">Jour<select name="day">'+days.map((d,i)=>i===3&&p.day!==3?'':'<option value="'+i+'" '+(i===p.day?'selected':'')+'>'+d+'</option>').join('')+'</select></label>'+input('time','Passage')+'</div>'+input('name','Établissement')+input('addr','Adresse complète')+input('hours','Ouverture')+'<label>Full facing<select name="facing">'+['Oui','Non','À confirmer'].map(x=>'<option value="'+x+'" '+(x===(p.facing||'Oui')?'selected':'')+'>'+x+(x==='Oui'?' · Panier + cartes':x==='Non'?' · Cartes seules':'')+'</option>').join('')+'</select></label>'+input('note','Consigne',false)+'<label>Stationnement<select name="park"><option value="">Aucun</option>'+Object.entries(parks).map(([k,v])=>'<option value="'+k+'" '+(p.park===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label>Statut<select name="status">'+[...(p.day===3?['Exclu']:[]),'À faire','Validé','Fermé','À revoir'].map(s=>'<option '+(s===p.status?'selected':'')+'>'+s+'</option>').join('')+'</select></label><label>Motif pour le récap<input name="why" required placeholder="Ex. Ouverture décalée"></label><button class="wide primary">Enregistrer</button></form>')
+show(id?'Modifier le n° '+id:'Ajouter un point','<form id="editform"><div class="row"><label class="grow">Jour<select name="day">'+[...JOURS,...(p.day===3?[3]:[])].map(i=>'<option value="'+i+'" '+(i===p.day?'selected':'')+'>'+days[i]+'</option>').join('')+'</select></label>'+input('time','Passage')+'</div>'+input('name','Établissement')+input('addr','Adresse complète')+input('hours','Ouverture')+(p.supports?'<p class="info">'+supports(p)+'</p>':'<label>Full facing<select name="facing">'+['Oui','Non','À confirmer'].map(x=>'<option value="'+x+'" '+(x===(p.facing||'Oui')?'selected':'')+'>'+x+(x==='Oui'?' · Panier + cartes':x==='Non'?' · Cartes seules':'')+'</option>').join('')+'</select></label>')+input('note','Consigne',false)+'<label>Stationnement<select name="park"><option value="">Aucun</option>'+Object.entries(parks).map(([k,v])=>'<option value="'+k+'" '+(p.park===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label>Statut<select name="status">'+[...(p.day===3?['Exclu']:[]),'À faire','Validé','Fermé','À revoir'].map(s=>'<option '+(s===p.status?'selected':'')+'>'+s+'</option>').join('')+'</select></label><label>Motif pour le récap<input name="why" required placeholder="Ex. Ouverture décalée"></label><button class="wide primary">Enregistrer</button></form>')
 $('editform').onsubmit=e=>{e.preventDefault();let {why,...v}=Object.fromEntries(new FormData(e.target));v.day=+v.day;const jour=p.day
  if(v.day===3)v.status='Exclu';else if(v.status==='Exclu')v.status='À faire'
  const passage=p.status==='À faire'&&['Validé','Fermé'].includes(v.status)?v.status:'';if(passage)v.status='À faire'
@@ -563,16 +601,16 @@ $('editform').onsubmit=e=>{e.preventDefault();let {why,...v}=Object.fromEntries(
  if(passage)conclure(p.id,passage,why)
  else if(session().state==='on'&&(jour===shiftDay||p.day===shiftDay)){recalculer('Suite recalculée après une modification',{fort:true});evenement('AJOUT',{id:p.id})}
  finish('Enregistré · '+days[p.day]+' à '+p.time)}}
-function go(d,v){if(page===3&&day<3&&v===0&&db.activeDay==null)shiftDay=day;day=v===0||v===1?shiftDay:d;page=v;vueCarte=null;etape=0;filter='';render();window.scrollTo(0,0)}
+function go(d,v){if(page===3&&day!==EXCLUS&&v===0&&db.activeDay==null)shiftDay=day;day=v===0||v===1?shiftDay:d;page=v;vueCarte=null;etape=0;filter='';render();window.scrollTo(0,0)}
 function rows(){
  let s=''
  const current=liveDay()?pending()[0]:null,calc=plan()?.calc||{}
- const visible=ordered().filter(p=>(p.id+' '+(p.f2f?'f2f face to face affiches toilettes ':'')+p.name+' '+p.addr+' '+p.status+' '+(p.facing==='Non'?'cartes seules':'panier')).toLowerCase().includes(filter.toLowerCase()))
+ const visible=ordered().filter(p=>(p.id+' '+(p.f2f?'f2f face to face affiches toilettes ':'')+p.name+' '+p.addr+' '+p.status+' '+(p.supports?p.supports.join(' '):p.facing==='Non'?'cartes seules':'panier')).toLowerCase().includes(filter.toLowerCase()))
  const ligne=p=>{
   const fait=p.status!=='À faire',c=calc[p.id],sans=c?.warn==='Sans créneau'
   const heure=fait?db.logs.filter(l=>l.id===p.id&&l.result===p.status).at(-1)?.time:sans||p.day===3?'':eta(p)
   const etat=p===current?'Maintenant':p.day===3?'Exclu':fait?(p.reste?.length?'Fait en partie':p.status):sans?c.cause:deferred(p)?'Replanifié dès '+p.time+(p.until?' – '+p.until:''):p.auto?'Replanifié':''
-  return '<div class="entry'+(p===current?' encours':'')+(fait?' fait':'')+'"><div class="pas"><time>'+(/^\d\d:\d\d$|^</.test(heure||'')?heure:'')+'</time><button class="pasNom stop" aria-expanded="false" onclick="expandStop(this,'+p.id+')"><span>'+esc(p.name)+(p.f2f?' <b class="etiquette">F2F</b>':'')+'</span>'+(etat?'<small'+(p.status==='Fermé'?' class="late"':'')+'>'+esc(etat)+'</small>':'')+'</button>'+(p.status==='À faire'?rond(p):'<span class="rond '+(p.status==='Validé'?'valide':'')+'">'+(p.status==='Validé'?I('ok'):p.day===3||p.status==='Fermé'?I('close'):'')+'</span>')+'</div><div class="depli" hidden></div></div>'
+  return '<div class="entry'+(p===current?' encours':'')+(fait?' fait':'')+'"><div class="pas"><time>'+(/^\d\d:\d\d$|^</.test(heure||'')?heure:'')+'</time><button class="pasNom stop" aria-expanded="false" onclick="expandStop(this,'+p.id+')"><span>'+esc(p.name)+(p.f2f?' <b class="etiquette">F2F</b>':'')+(p.supports?' <span class="sups">'+supports(p)+'</span>':'')+'</span>'+(etat?'<small'+(p.status==='Fermé'?' class="late"':'')+'>'+esc(etat)+'</small>':'')+'</button>'+(p.status==='À faire'?rond(p):'<span class="rond '+(p.status==='Validé'?'valide':'')+'">'+(p.status==='Validé'?I('ok'):p.day===3||p.status==='Fermé'?I('close'):'')+'</span>')+'</div><div class="depli" hidden></div></div>'
  }
  const parmi=f=>visible.filter(f),afaire=parmi(p=>p.status==='À faire'),revoir=parmi(p=>p.status==='À revoir'),finis=parmi(p=>['Validé','Fermé'].includes(p.status))
  if(day===3)s=visible.map(ligne).join('')
@@ -600,7 +638,7 @@ function rememberNext(){
 function render(){rememberNext();document.body.className=['ecranAccueil','ecranTrajets','','ecranListe'][page];paint();tick();fitHome();peindreCarte()}
 function paint(){
 $('nav').innerHTML=[['Accueil',0,'pin'],['Liste',3,'plan'],['Trajets',1,'track'],['Récap',2,'recap']].map(([t,i,k])=>'<button class="'+(page===i?'active':'')+'" onclick="go('+(day===3&&i!==3?0:day)+','+i+')">'+I(k)+t+'</button>').join('')
-$('tabs').innerHTML=days.map((t,i)=>'<button class="'+(day===i?'active':'')+'" onclick="go('+i+','+(i===3?3:page)+')">'+t+'</button>').join('')
+$('tabs').innerHTML=[...JOURS,EXCLUS].map(i=>'<button class="'+(day===i?'active':'')+'" onclick="go('+i+','+(i===3?3:page)+')"><small>'+days[i].replace(/ .*/,'').slice(0,i===3?9:3)+'</small>'+(days[i].split(' ')[1]||pts.filter(p=>p.day===i).length)+'</button>').join('')
 let a=list(),p=pending()[0],n=a.filter(x=>x.status==='Validé').length
 
 document.querySelector('.title').hidden=page===0||page===1

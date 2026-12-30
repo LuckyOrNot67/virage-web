@@ -584,5 +584,157 @@
   "trouve": "Rue des Clarisses 50",
   "exact": true,
   "ecartKm": null
+ },
+ "201": {
+  "addr": "Allée Verte 101, 4600 Visé",
+  "xy": [
+   50.733656,
+   5.678604
+  ],
+  "trouve": "Allée Verte 101, 4600 Visé"
+ },
+ "203": {
+  "addr": "Visé Voie 204, 4041 Vottem",
+  "xy": [
+   50.66951,
+   5.57489
+  ],
+  "trouve": "Visé Voie 204, 4041 Vottem"
+ },
+ "204": {
+  "addr": "Rue d’Abhooz 31, 4040 Herstal",
+  "xy": [
+   50.692695,
+   5.620518
+  ],
+  "trouve": "Rue d’Abhooz 31, 4040 Herstal"
+ },
+ "210": {
+  "addr": "Chaussée de Tongres 292, 4000 Liège",
+  "xy": [
+   50.669736,
+   5.550568
+  ],
+  "trouve": "Chaussée de Tongres 292, 4000 Liège"
+ },
+ "213": {
+  "addr": "Route du Condroz 105/1, 4120 Neupré",
+  "xy": [
+   50.542172,
+   5.480854
+  ],
+  "trouve": "Route du Condroz 105/1, 4120 Neupré"
+ },
+ "214": {
+  "addr": "Rue du Vieux-Frêne 9, 4031 Angleur",
+  "xy": [
+   50.567263,
+   5.552618
+  ],
+  "trouve": "Rue du Vieux-Frêne 9, 4031 Angleur"
+ },
+ "217": {
+  "addr": "Rue de Sauheid 10, 4032 Chênée",
+  "xy": [
+   50.605642,
+   5.614115
+  ],
+  "trouve": "Rue de Sauheid 10, 4032 Chênée"
+ },
+ "220": {
+  "addr": "Avenue de Péville 176, 4030 Grivegnée",
+  "xy": [
+   50.628165,
+   5.596959
+  ],
+  "trouve": "Avenue de Péville 176, 4030 Grivegnée"
+ },
+ "221": {
+  "addr": "Voie de Liège 150, 4053 Embourg",
+  "xy": [
+   50.589264,
+   5.616807
+  ],
+  "trouve": "Voie de Liège 150, 4053 Embourg"
+ },
+ "223": {
+  "addr": "Avenue Albert Ier 89, 4030 Grivegnée",
+  "xy": [
+   50.622739,
+   5.596655
+  ],
+  "trouve": "Avenue Albert Ier 89, 4030 Grivegnée"
+ },
+ "224": {
+  "addr": "Rue de Spa 1, 4020 Liège",
+  "xy": [
+   50.623276,
+   5.588745
+  ],
+  "trouve": "Rue de Spa 1, 4020 Liège"
+ },
+ "225": {
+  "addr": "Avenue Albert Ier 111, 4030 Grivegnée",
+  "xy": [
+   50.623452,
+   5.595525
+  ],
+  "trouve": "Avenue Albert Ier 111, 4030 Grivegnée"
+ },
+ "226": {
+  "addr": "Rue de la Scierie 16, 4000 Liège",
+  "xy": [
+   50.608465,
+   5.553159
+  ],
+  "trouve": "Rue de la Scierie 16, 4000 Liège"
+ },
+ "230": {
+  "addr": "Esplanade de l’Europe 2, 4020 Liège",
+  "xy": [
+   50.631231,
+   5.574649
+  ],
+  "trouve": "Esplanade de l’Europe 2, 4020 Liège"
+ },
+ "234": {
+  "addr": "Rue des Bayards 35, 4000 Liège",
+  "xy": [
+   50.652024,
+   5.601055
+  ],
+  "trouve": "Rue des Bayards 35, 4000 Liège"
+ },
+ "236": {
+  "addr": "Rue du Crucifix 61, 4040 Herstal",
+  "xy": [
+   50.675788,
+   5.639092
+  ],
+  "trouve": "Rue du Crucifix 61, 4040 Herstal"
+ },
+ "237": {
+  "addr": "Haute Chaineux 36, 4650 Chaineux",
+  "xy": [
+   50.633828,
+   5.823722
+  ],
+  "trouve": "Haute Chaineux 36, 4650 Chaineux"
+ },
+ "239": {
+  "addr": "Drève de Maison Bois 6, 4802 Heusy",
+  "xy": [
+   50.562528,
+   5.862668
+  ],
+  "trouve": "Drève de Maison Bois 6, 4802 Heusy"
+ },
+ "242": {
+  "addr": "Rue Légipont 11, 4671 Barchon",
+  "xy": [
+   50.667284,
+   5.687951
+  ],
+  "trouve": "Rue Légipont 11, 4671 Barchon"
  }
 }

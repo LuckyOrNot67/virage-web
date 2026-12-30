@@ -16,7 +16,7 @@ function preparerFond(){
  if(FOND.rues)return
  const trace=(c,l,ferme)=>{l.forEach((p,i)=>i?c.lineTo(p[0]*KX,p[1]):c.moveTo(p[0]*KX,p[1]));if(ferme)c.closePath()}
  const surface=t=>{const c=new Path2D();for(const f of t.split('|'))for(const a of f.split(' '))trace(c,decoder(a),true);return c}
- FOND.bati=surface(CARTE.bati);FOND.batiments=surface(CARTE.batiments);FOND.rail=new Path2D();for(const m of CARTE.rail.split(' '))trace(FOND.rail,decoder(m));FOND.vert=surface(CARTE.vert);FOND.eau=surface(CARTE.eau)
+ FOND.bati=surface(CARTE.bati);FOND.batiments=surface(CARTE.batiments);FOND.rail=new Path2D();for(const m of CARTE.rail.split(' '))trace(FOND.rail,decoder(m));FOND.vert=surface(CARTE.vert);FOND.eau=surface(CARTE.eau);FOND.vertLoin=surface(CARTE.vertLoin);FOND.eauLoin=surface(CARTE.eauLoin)
  // Réseau des rues : les carrefours partagés relient les morceaux entre eux.
  const index=new Map(),noeuds=[],liens=[]
  const noeud=p=>{const k=p[0]*100000+p[1];let i=index.get(k);if(i===undefined){i=noeuds.length;index.set(k,i);noeuds.push([p[0]*KX,p[1]]);liens.push([])}return i}
@@ -68,6 +68,8 @@ function decor(w,h,k,z,cx,cy,geste){
  const g=c.getContext('2d'),C=COULEURS;g.fillStyle=C.sol;g.fillRect(0,0,c.width,c.height)
  const placer=(dy=0)=>g.setTransform(k*z,0,0,k*z,k*(W/2-cx*z),k*(H/2-cy*z+dy))
  placer();g.lineCap=g.lineJoin='round'
+ // Autour de Liège, un dessin plus simple : grands bois, rivières et routes principales.
+ g.fillStyle=C.vert;g.fill(FOND.vertLoin,'evenodd');g.fillStyle=C.eau;g.fill(FOND.eauLoin,'evenodd')
  g.fillStyle=C.bati;g.fill(FOND.bati,'evenodd');g.fillStyle=C.vert;g.fill(FOND.vert,'evenodd')
  g.fillStyle=C.eau;g.fill(FOND.eau,'evenodd');g.strokeStyle=C.rive;g.lineWidth=1.4/z;g.stroke(FOND.eau)
  g.strokeStyle=C.rail;g.lineWidth=1.3/z;g.stroke(FOND.rail)
@@ -93,7 +95,7 @@ function peindreCarte(){
  let vue=reperes
  if(tout&&choix<0&&E.arrets.length>4){
   const l=E.arrets.map(a=>a.xy),mil=i=>l.map(q=>q[i]).sort((a,b)=>a-b)[l.length>>1],c0=[mil(0),mil(1)],pres=l.filter(q=>dist(q,c0)<2.6)
-  if(pres.length>l.length/2)vue=pres.map(surCarte)
+  if(pres.length>l.length*.6)vue=pres.map(surCarte)
  }
  const xs=vue.map(p=>p[0]),ys=vue.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys)
  const haut=Math.min(84,vh*.36),bas=Math.min(38,vh*.18),cote=Math.min(56,w*.14)
@@ -104,7 +106,7 @@ function peindreCarte(){
  if(vueCarte){fixe??={z,cx,cy};z=fixe.z*vueCarte.z;cx=fixe.cx+vueCarte.x;cy=fixe.cy+vueCarte.y}else fixe=null
  const demande=z
  // Rester sur la carte : jamais de vide au bord.
- const LW=CARTE.w*KX,LH=CARTE.h;z=Math.min(ZOOM_MAX,Math.max(z,w/LW,vh/LH));cx=Math.max(w/2/z,Math.min(LW-w/2/z,cx));cy=Math.max(h/2/z,Math.min(LH-(vh-h/2)/z,cy))
+ const [bx0,by0,bx1,by1]=CARTE.b,LX=bx0*KX,LW=(bx1-bx0)*KX,LH=by1-by0;z=Math.min(ZOOM_MAX,Math.max(z,w/LW,vh/LH));cx=Math.max(LX+w/2/z,Math.min(LX+LW-w/2/z,cx));cy=Math.max(by0+h/2/z,Math.min(by1-(vh-h/2)/z,cy))
  if(vueCarte){vueCarte.x=cx-fixe.cx;vueCarte.y=cy-fixe.cy;if(z!==demande)vueCarte.z=z/fixe.z}
  c.echelle=z
  const pw=Math.round(w*k),ph=Math.round(h*k);if(c.width!==pw)c.width=pw;if(c.height!==ph)c.height=ph
@@ -170,7 +172,7 @@ const repeindre=()=>{cancelAnimationFrame(repeindre.image);repeindre.image=reque
 function deplacer(c,dx,dy){const v=vueCarte??={x:0,y:0,z:1};v.x-=dx/c.echelle;v.y-=dy/c.echelle;if($('recentrer'))$('recentrer').hidden=false}
 // Le point sous les doigts reste sous les doigts.
 function zoomer(c,f,x,y){
- const v=vueCarte??={x:0,y:0,z:1},b=c.getBoundingClientRect(),z=c.echelle,n=Math.min(ZOOM_MAX,Math.max(z*f,b.width/(CARTE.w*KX)));f=n/z
+ const v=vueCarte??={x:0,y:0,z:1},b=c.getBoundingClientRect(),z=c.echelle,n=Math.min(ZOOM_MAX,Math.max(z*f,b.width/((CARTE.b[2]-CARTE.b[0])*KX)));f=n/z
  v.x+=(x-b.left-b.width/2)*(1/z-1/n);v.y+=(y-b.top-b.height/2)*(1/z-1/n);v.z*=f;c.echelle=n;if($('recentrer'))$('recentrer').hidden=false
 }
 function arreter(){cancelAnimationFrame(elan);elan=0}

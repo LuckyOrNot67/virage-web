@@ -25,10 +25,10 @@ function memoire(){
 }
 function contexte(evt){
  const r=plan(),m=memoire();if(!r||!m)return null
- const demain=pts.filter(p=>p.day===shiftDay+1&&p.day<3&&p.status==='À faire'),n=EVENEMENTS[evt.type]?.[1]||1
+ const demain=pts.filter(p=>p.day===jourSuivant(shiftDay)&&p.status==='À faire'),n=EVENEMENTS[evt.type]?.[1]||1
  return Contexte.construire(r.S,r.ordre,{evt,situation:m,version:session().version||0,verrou:tete(r.S),bref:n===1,proches:n===1&&evt.type!=='PROXIMITE'?[]:opportunites().map(p=>p.id),
   infos:id=>{const p=point(id);return {note:p.note,motif:p.motif,f2f:p.f2f}},
-  demain:/DEMAIN|MULTI|FERMETURE|RETARD|FIN/.test(evt.type)&&shiftDay<2?{stops:demain.length,targetPossible:evt.id&&point(evt.id)?!!passageAutreJour(point(evt.id),shiftDay+1):null}:null})
+  demain:/DEMAIN|MULTI|FERMETURE|RETARD|FIN/.test(evt.type)&&jourSuivant(shiftDay)>0?{stops:demain.length,targetPossible:evt.id&&point(evt.id)?!!passageAutreJour(point(evt.id),jourSuivant(shiftDay)):null}:null})
 }
 // ---- Événements ----
 function evenement(type,data={}){

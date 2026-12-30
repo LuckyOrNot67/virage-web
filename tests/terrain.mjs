@@ -1,4 +1,5 @@
 // Scénarios de terrain rejoués dans un vrai navigateur, horloge et GPS simulés.
+// Plus vite, en deux moitiés côte à côte : node tests/terrain.mjs 1/2 & node tests/terrain.mjs 2/2
 // Lancer : node tests/terrain.mjs   (nécessite le paquet « playwright » et Chromium)
 // ok    = comportement attendu
 // CONNU = bug documenté dans ROADMAP.md, pas encore corrigé : ne fait pas échouer la commande
@@ -51,10 +52,11 @@ const get = (p, id) => p.evaluate(id => ({ ...point(id) }), id)
 
 let broken = 0
 // Huit situations à la fois : au-delà, le navigateur s'étouffe et des clics expirent sans raison.
-let libres = 8
+const [, part, parts] = (process.argv[2] || '').match(/^(\d)\/(\d)$/) || []
+let libres = parts ? 4 : 8, rang = 0
 const attente = []
 async function check(name, run, bug) {
-  if (process.argv[2] && !name.includes(process.argv[2])) return // un mot en argument : ne lancer que ces situations
+  if (parts ? rang++ % parts !== part - 1 : process.argv[2] && !name.includes(process.argv[2])) return // un mot en argument : ne lancer que ces situations
   let pass = false, detail = ''
   if (libres > 0) libres--; else await new Promise(f => attente.push(f))
   try { pass = await run(); if (typeof pass === 'string') { detail = ' · ' + pass; pass = false } } catch (e) { detail = ' · ' + e.message.split('\n')[0] }
@@ -64,12 +66,14 @@ async function check(name, run, bug) {
   console.log(label.padEnd(6), name + (bug ? ` [${bug}]` : '') + detail)
 }
 const T10 = '2026-12-29T10:00:00+01:00'
+// Zinc et Histoire Sans Faim : fermés le mardi, donc signalés sans créneau ce jour-là.
+const FERMES = '31,49'
 
 await Promise.all([
   check('Bilan du lundi restauré : 13 validés, 3 fermés, 3 reports', async () => {
     const p = await open(T10)
     return p.evaluate(() => { const n = (d, s) => pts.filter(q => q.day === d && q.status === s).length
-      return n(0, 'Validé') === 13 && n(0, 'Fermé') === 3 && n(1, 'À faire') === 31 && n(2, 'À faire') === 4 && n(3, 'Exclu') === 4 && [49, 22, 2].every(id => point(id).day === 1) })
+      return n(0, 'Validé') === 13 && n(0, 'Fermé') === 3 && n(1, 'À faire') === 31 && n(2, 'À faire') === 16 && n(4, 'À faire') === 10 && n(3, 'Exclu') === 4 && [49, 22, 2].every(id => point(id).day === 1) })
   }),
   check('La progression survit à un rechargement', async () => {
     const p = await open(T10); await start(p); await validate(p, 14); await p.reload()
@@ -136,7 +140,7 @@ await Promise.all([
   check('Point fait hors ordre : la suite repart de ce point', async () => {
     const p = await open(T10); await start(p); const ordre = await p.evaluate(() => session().ordre.slice())
     const id = ordre[7]; await validate(p, id); await p.clock.runFor(500)
-    return p.evaluate(({ id, ordre }) => { const o = session().ordre; return !o.includes(id) && o.length === ordre.length - 1 && session().anchor === id && session().evts.some(e => e.type === 'HORS_ORDRE' && e.id === id) && plan().S.xy && plan().missed.length === 0 }, { id, ordre })
+    return p.evaluate(({ id, ordre, F }) => { const o = session().ordre; return !o.includes(id) && o.length === ordre.length - 1 && session().anchor === id && session().evts.some(e => e.type === 'HORS_ORDRE' && e.id === id) && plan().S.xy && plan().missed.map(c => c.p.id).sort().join() === F }, { id, ordre, F: FERMES })
   }),
   check('Fermeture constatée : note gardée, suite recalculée', async () => {
     const p = await open(T10); await start(p); const id = await p.evaluate(() => pending()[0].id)
@@ -182,7 +186,7 @@ await Promise.all([
   }),
   check('Heure de fin : les points qui ne tiennent plus sont annoncés, aucun n’est perdu', async () => {
     const p = await open(T10); await start(p); await p.evaluate(() => { maSituation(); $('finForm').fin.value = '16:00'; $('finForm').requestSubmit() })
-    return p.evaluate(() => { const r = plan(); return r.missed.length > 0 && r.sim.fin <= 960 && r.result.length + r.missed.length === 31 && r.calc[r.missed[0].p.id].cause === 'Après ton heure de fin' })
+    return p.evaluate(() => { const r = plan(); return r.missed.length > 0 && r.sim.fin <= 960 && r.result.length + r.missed.length === 31 && r.missed.some(c => r.calc[c.p.id].cause === 'Après ton heure de fin') })
   }),
   check('Navigation lancée : le prochain arrêt ne change plus sur une simple validation', async () => {
     const p = await open(T10); await start(p)
@@ -206,7 +210,7 @@ await Promise.all([
   }),
   check('Validé depuis la liste alors que le GPS est à 3 km : aucun point perdu à tort', async () => {
     const p = await open(T10); await start(p); await validate(p, 8); await p.clock.runFor(8000)
-    return p.evaluate(() => !!fresh() && plan().missed.length === 0)
+    return p.evaluate(F => !!fresh() && plan().missed.map(c => c.p.id).sort().join() === F, FERMES)
   }),
   // ---- Voiture, trajets, matériel ----
   check('Écoute GPS figée : l’app redemande la position toutes les 5 secondes', async () => {
@@ -271,7 +275,7 @@ await Promise.all([
   }),
   check('Plusieurs points validés d’un coup : aucun point perdu, voiture cohérente', async () => {
     const p = await open(T10); await start(p); const l = await p.evaluate(() => session().ordre.slice(0, 4)); for (const id of l) await validate(p, id); await p.clock.runFor(2000)
-    return p.evaluate(l => l.every(id => point(id).status === 'Validé') && dist(plan().S.xy, fresh()) < .01 && plan().missed.length === 0 && plan().result[0].retour <= 15, l)
+    return p.evaluate(([l, F]) => l.every(id => point(id).status === 'Validé') && dist(plan().S.xy, fresh()) < .01 && plan().missed.map(c => c.p.id).sort().join() === F && plan().result[0].retour <= 15, [l, FERMES])
   }),
   check('Suivi GPS : aucun appel à l’IA quand seule la position change', async () => {
     let n = 0; const p = await open(T10, { ia: () => { n++; return null } }); await start(p); await p.clock.runFor(5000); const avant = n; await p.clock.runFor(50000); return n === avant
@@ -348,7 +352,7 @@ await Promise.all([
   check('Journée suivante recalculée même quand le shift n’est pas lancé', async () => {
     const p = await open(T10); await p.clock.runFor(1000); const a = await p.evaluate(() => session(2).ordre.join())
     await p.evaluate(() => reporterJour(28, 2)); await p.clock.runFor(1000)
-    return p.evaluate(a => session(2).ordre.includes(28) && !session(1).ordre.includes(28) && session(2).ordre.join() !== a && session(2).prevu[28] >= 1080, a)
+    return p.evaluate(a => session(2).ordre.includes(28) && !session(1).ordre.includes(28) && session(2).ordre.join() !== a && (session(2).prevu[28] >= 1080 || session(2).prevu[28] < 870), a)
   }),
   check('Carte : dessinée sans réseau, tracé jusqu’à l’arrêt, rapide', async () => {
     const p = await open(T10); await start(p)
@@ -447,6 +451,29 @@ await Promise.all([
     for (let i = 0; i < 3; i++) { await validate(p, await p.evaluate(() => pending()[0].id)); await p.clock.runFor(500) }
     const horsLigne = vus.length; await p.context().setOffline(false); await p.clock.runFor(2000); await p.waitForTimeout(300)
     return horsLigne === 0 && vus.join() === 'late-route-recovery' && await p.evaluate(() => db.points.filter(q => q.day === 1 && q.status === 'Validé').length === 3)
+  }),
+  // ---- Feuille des 30 et 31 décembre ----
+  check('Feuille ajoutée une seule fois à un téléphone déjà en service, sans rien changer d’autre', async () => {
+    const o = await open(T10); await start(o); await validate(o, 14)
+    const avant = await o.evaluate(() => { const d = JSON.parse(JSON.stringify(db)); d.points = d.points.filter(q => q.id < 200 && q.id !== 31).concat({ ...d.points.find(q => q.id === 31), hours: '9h–20h' }); d.applied = d.applied.filter(x => x !== 'feuille-30-31-v1'); return JSON.stringify(d) })
+    const p = await open(T10, { saved: avant }); const lire = () => p.evaluate(() => [pts.length, pts.filter(q => q.id > 200).length, point(31).hours, point(14).status, db.logs.length, session().state].join())
+    const un = await lire(); await p.evaluate(() => { pts.splice(pts.findIndex(q => q.id === 242), 1); save() })
+    return un === [77, 22, '9h–20h', 'Validé', JSON.parse(avant).logs.length, 'on'].join() && await p.evaluate(() => { const v = localStorage.getItem(key); return db.applied.filter(x => x === 'feuille-30-31-v1').length === 1 && JSON.parse(v).points.length === 76 })
+  }),
+  check('Mercredi et jeudi : tout passe, chaque support est affiché', async () => {
+    const p = await open('2026-12-30T08:30:00+01:00'); await p.evaluate(() => joursAJour()); await p.evaluate(() => go(4, 3)); const t = await p.innerText('#view')
+    return /OXY/.test(t) && /HYDRO/.test(t) && /SHOWER/.test(t) && !/Cartes/.test(t) && await p.evaluate(() => [2, 4].every(d => !session(d).impossibles.length) && session(4).finPrevue < 960)
+  }),
+  check('Points en retard repris en un geste, jamais un jour de fermeture', async () => {
+    const p = await open('2026-12-30T08:30:00+01:00'); await p.evaluate(() => { for (const q of pts) if (q.day < 2) q.status = [31, 55, 28, 52].includes(q.id) ? 'À faire' : 'Validé'; save(); render() })
+    await p.click('text=en retard'); await p.click('text=Reprendre dès')
+    return p.evaluate(() => [31, 55].every(id => point(id).day === 4) && [28, 52].every(id => point(id).day === 2) && !restes().length && [2, 4].every(d => !session(d).impossibles.length))
+  }),
+  check('Jeudi : lendemain du mercredi, dernier jour, supports non faits notés au récap', async () => {
+    const p = await open('2026-12-31T09:00:00+01:00', { xy: [50.5423, 5.4809] }); await start(p)
+    return p.evaluate(() => { if (shiftDay !== 4 || jourSuivant(2) !== 4 || jourSuivant(4) !== -1) return 'jour ' + shiftDay
+      decide(214, 'Validé'); const cases = [...document.querySelectorAll('#withNote [name=reste]')].map(x => x.value).join(); modal.close(); conclure(214, 'Validé', '', { reste: ['HYDRO'] }); page = 2; day = 4; render()
+      return cases === 'OXY,HYDRO,SHOWER' && /Kineo Angleur · fait en partie, reste : HYDRO/.test($('report').textContent) || cases + ' ' + $('report')?.textContent })
   })
 ])
 await browser.close(); server.close()

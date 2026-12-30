@@ -185,6 +185,9 @@ function simuler(S,ordre){
 
 // ---- Optimisation : constructions variées, puis retraits et réinsertions. Résultat reproductible. ----
 function optimiser(S,{initial=[],fixe=[],essais=80000}={}){
+ // Un point fermé toute la journée reste signalé, mais ne doit pas brouiller l'ordre des autres.
+ const morts=S.points.filter(p=>p.plages&&!p.plages.length&&!fixe.includes(p.id))
+ if(morts.length)return [...optimiser({...S,index:null,points:S.points.filter(p=>!morts.includes(p))},{initial,fixe,essais}),...morts.map(p=>p.id)]
  const tete=fixe.filter(id=>S.points.some(p=>p.id===id)),reste=S.points.filter(p=>!tete.includes(p.id))
  if(reste.length<2)return [...tete,...reste.map(p=>p.id)]
  let n=0,g=7

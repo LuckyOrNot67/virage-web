@@ -34,7 +34,26 @@ Object.assign(res, {
   PS: { addr: 'P:S', xy: [50.64094, 5.56799], trouve: 'Boulevard de la Sauvenière, secteur', approx: true },
   PC: { addr: 'P:C', xy: [50.63992, 5.57439], trouve: 'Rue des Carmes, secteur', approx: true },
   PP: { addr: 'P:P', xy: [50.63969, 5.57079], trouve: 'Place Saint-Paul, secteur', approx: true },
-  PU: { addr: 'P:U', xy: [50.57739, 5.56961], trouve: 'Parking P63', approx: true }
+  PU: { addr: 'P:U', xy: [50.57739, 5.56961], trouve: 'Parking P63', approx: true },
+  201: { addr: 'Allée Verte 101, 4600 Visé', xy: [50.733656, 5.678604], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  203: { addr: 'Visé Voie 204, 4041 Vottem', xy: [50.66951, 5.57489], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  204: { addr: 'Rue d’Abhooz 31, 4040 Herstal', xy: [50.692695, 5.620518], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  210: { addr: 'Chaussée de Tongres 292, 4000 Liège', xy: [50.669736, 5.550568], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  213: { addr: 'Route du Condroz 105/1, 4120 Neupré', xy: [50.542172, 5.480854], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  214: { addr: 'Rue du Vieux-Frêne 9, 4031 Angleur', xy: [50.567263, 5.552618], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  217: { addr: 'Rue de Sauheid 10, 4032 Chênée', xy: [50.605642, 5.614115], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  220: { addr: 'Avenue de Péville 176, 4030 Grivegnée', xy: [50.628165, 5.596959], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  221: { addr: 'Voie de Liège 150, 4053 Embourg', xy: [50.589264, 5.616807], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  223: { addr: 'Avenue Albert Ier 89, 4030 Grivegnée', xy: [50.622739, 5.596655], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  224: { addr: 'Rue de Spa 1, 4020 Liège', xy: [50.623276, 5.588745], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  225: { addr: 'Avenue Albert Ier 111, 4030 Grivegnée', xy: [50.623452, 5.595525], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  226: { addr: 'Rue de la Scierie 16, 4000 Liège', xy: [50.608465, 5.553159], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  230: { addr: 'Esplanade de l’Europe 2, 4020 Liège', xy: [50.631231, 5.574649], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  234: { addr: 'Rue des Bayards 35, 4000 Liège', xy: [50.652024, 5.601055], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  236: { addr: 'Rue du Crucifix 61, 4040 Herstal', xy: [50.675788, 5.639092], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  237: { addr: 'Haute Chaineux 36, 4650 Chaineux', xy: [50.633828, 5.823722], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  239: { addr: 'Drève de Maison Bois 6, 4802 Heusy', xy: [50.562528, 5.862668], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' },
+  242: { addr: 'Rue Légipont 11, 4671 Barchon', xy: [50.667284, 5.687951], trouve: 'relevé le 30 décembre 2026 (ICAR ou OpenStreetMap)' }
 })
 for (const k of ['PG', 'PH', 'PL', 'PF']) res[k].addr = 'P:' + k[1]
 fs.writeFileSync(new URL('./adresses.json', import.meta.url), JSON.stringify(res, null, 1) + '\n')
