@@ -9,7 +9,7 @@ L'IA décide, le moteur vérifie. Elle peut proposer un ordre complet ou partiel
 | Niveau | Quand | Modèle |
 |---|---|---|
 | 0 | Enregistrer, chrono, notes, Waze, premier recalcul | Aucun, téléphone |
-| 1 | Validation normale, reprise, note, point proche, récap | Claude Haiku 5.5 |
+| 1 | Validation normale, reprise, note, point proche, récap, notes courtes | Claude Haiku 5.5 |
 | 2 | Hors ordre, fermeture, replanification, retard, avance, voiture, matériel, heure de fin, retour du réseau | Claude Sonnet 5.6 |
 | 3 | Démarrage, réorganisation, plusieurs jours, imprévu avec 30 points ou plus | Claude Opus 5.6 |
 
@@ -17,7 +17,7 @@ Une seule escalade possible, du niveau 1 au niveau 2.
 
 ## Données envoyées
 
-Numéros, minutes, horaires, consignes, événements récents. **Jamais** : position GPS, nom, adresse. Exception : la reformulation du récap, à la demande, envoie son texte. Les consignes et notes sont encadrées comme des données ; le modèle n'a aucun outil et ne peut que rendre un ordre.
+Numéros, minutes, horaires, consignes, événements récents. **Jamais** : position GPS, nom, adresse. Exceptions : la reformulation du récap, à la demande, envoie son texte ; le résumé des notes (`note-summary`), automatique, envoie le texte des notes de plus de 20 caractères et l'état du point, sans le nom de l'établissement. Chaque note n'est envoyée qu'une fois. Les consignes et notes sont encadrées comme des données ; le modèle n'a aucun outil et ne peut que rendre un ordre.
 
 ## Réponse
 

@@ -29,8 +29,8 @@ before(async () => {
 })
 after(() => { try { process.kill(-dev.pid) } catch {} api.close() })
 
-test('16 prompts complets, schémas acceptés par l’API', () => {
-  assert.equal(Object.keys(PROMPTS).length, 16)
+test('17 prompts complets, schémas acceptés par l’API', () => {
+  assert.equal(Object.keys(PROMPTS).length, 17)
   for (const [n, p] of Object.entries(PROMPTS)) {
     for (const k of ['version', 'niveau', 'effort', 'maxTokens', 'systeme', 'tache', 'schema', 'criteres', 'exemple']) assert.ok(p[k], n + ' sans ' + k)
     const voir = s => { if (!s || typeof s !== 'object') return; for (const k of ['minimum', 'maximum', 'maxItems', 'oneOf', 'not', 'nullable']) assert.ok(!(k in s), n + ' : ' + k); if (s.type === 'object') { assert.equal(s.additionalProperties, false); assert.deepEqual([...s.required].sort(), Object.keys(s.properties).sort()) } Object.values(s.properties || {}).forEach(voir); voir(s.items) }

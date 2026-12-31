@@ -2,7 +2,7 @@
 
 À mettre à jour à la fin de chaque intervention. Rester court.
 
-**Dernière mise à jour :** 30 décembre 2026, par Claude.
+**Dernière mise à jour :** 31 décembre 2026, par Claude.
 **En cours :** routing et IA, branche `claude/wizardly-mayer-g7mik5`. Ne pas travailler dessus en parallèle.
 
 ## État
@@ -28,6 +28,8 @@ Moteur, vrais trajets, voiture confirmée, matériel, réoptimisation de chaque 
 - Accord pour publier, hors shift.
 
 ## Prochaine étape
+
+Récap de la semaine, notes courtes et total des heures (`semaine.js`) écrits le 31 décembre 2026. Pas encore en ligne : attendre son accord. Le serveur doit être redéployé en même temps, sinon la consigne `note-summary` est refusée et le téléphone garde sa version locale. Le vrai modèle n'a pas encore résumé de vraies notes : relire les premières avec lui. « Compte rose », dicté, a été compris comme Condroz Fit : à confirmer.
 
 « Prendre de l'avance » (`avance.js`) ajouté le 30 décembre 2026 : remplit un trou avec les points des jours suivants. Les horaires incertains sont proposés après les autres, avec la mention « Horaire pas sûr ». Une fenêtre s'ouvre seule quand la journée prend de l'avance (`guetterAvance`). En ligne sur Virage Test, pas sur la version principale.
 

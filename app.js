@@ -170,6 +170,7 @@ if(!db.applied.includes('workday-r9')){
  }
  db.applied.push('workday-r9');save()
 }
+setTimeout(()=>{if(fermetures31())render()},0)
 // Une vraie pause dure au moins 15 minutes. Plus courte (mise à jour, app relancée), elle compte comme du travail.
 // Calculé à l'affichage : les heures enregistrées restent telles quelles.
 const PAUSE_MIN=15
@@ -198,7 +199,7 @@ function shift(state){
  if(s.state==='on')s.total=(s.total||0)+Date.now()-s.start
  if(state==='on'){vueCarte=null;cadrage='';s.start=Date.now();s.begin??=clock();delete s.end;delete s.finA;db.activeDay=shiftDay}
  if(state==='end'){s.end=clock();s.finA=Date.now();delete db.activeDay}
- s.state=state;save();connect();if(state==='on')lookup(shiftDay);modal.close();go(shiftDay,0)
+ s.state=state;save();connect();if(state==='on')lookup(shiftDay);modal.close();go(shiftDay,0);if(state==='end'&&semaineFinie())ouvrirSemaine()
  if(state==='on')setTimeout(()=>quandPret(()=>{recalculer(debut?'Départ calculé depuis ta position':'Suite recalculée à la reprise',{fort:true});evenement(debut?'DEMARRAGE':'REPRISE');refreshRoute()}),60)
 }
 // Attendre la première position, au plus une douzaine de secondes.
@@ -226,7 +227,7 @@ function cloreHeure(v){
 }
 function endShift(){show('Terminer le shift ?','<p class="thin">Le chrono s’arrêtera et ton récap restera disponible. Tu pourras reprendre ce shift.</p><button class="wide primary" onclick="shift(\'end\')">Terminer maintenant</button><button class="wide" onclick="modal.close()">Annuler</button>')}
 // Le récap de la journée qui vient de se terminer reste à portée de main.
-function boutonVeille(){const d=JOURS.filter(i=>i<shiftDay).at(-1);return d!=null&&session(d).state==='end'?'<button class="calme" onclick="go('+d+',2)">Voir le récap de '+nomJour(d)+'</button>':''}
+function boutonVeille(){const d=JOURS.filter(i=>i<shiftDay).at(-1);return d!=null&&session(d).state==='end'?'<button class="calme" onclick="voirRecapJour('+d+')">Voir le récap de '+nomJour(d)+'</button>':''}
 function ouvrirJour(d){shiftDay=d;go(d,0)}
 function pickDay(){show('Choisir la tournée',JOURS.map(i=>'<button class="wide" onclick="shiftDay='+i+';modal.close();go('+i+',0)">'+days[i]+' décembre</button>').join(''))}
 function forecasts(){return liveDay()?plan()?.calc||{}:{}}
@@ -280,10 +281,11 @@ function conclure(id,state,memo='',{reste=[]}={}){
  log(p,'Statut · À faire → '+state+(memo?' — '+memo:''),d)
  Object.assign(db.logs.at(-1),{result:state,memo,time:at,...(reste.length?{reste}:{})});save()
  const type=state==='Fermé'?'FERMETURE':cross?'ANTICIPE':hors?'HORS_ORDRE':'VALIDATION'
+ if(memo)programmerResumes()
  if(s.state==='on')setTimeout(()=>{
   recalculer({FERMETURE:'Suite recalculée après une fermeture',ANTICIPE:'Suite recalculée, point d’un autre jour fait',HORS_ORDRE:'Suite recalculée depuis '+p.name,VALIDATION:'Suite ajustée'}[type],{fort:type!=='VALIDATION'})
   evenement(type,{id,note:memo});if(memo&&type==='VALIDATION'&&/ferm|revenir|repasser|\d ?h/i.test(memo))evenement('NOTE',{id,note:memo})
-  refreshRoute();guetterAvance()
+  refreshRoute();guetterAvance();guetterSemaine()
  },30)
  return true
 }
@@ -419,7 +421,7 @@ function changeTime(id){
 }
 function noteFor(id){
  show('Ajouter une note','<form id="addNote"><textarea id="newNote" required rows="3"></textarea><button class="wide primary">Enregistrer</button></form>')
- $('addNote').onsubmit=e=>{e.preventDefault();log(point(id),'Note · '+$('newNote').value.trim());save();evenement('NOTE',{id,note:$('newNote').value});finish('Note enregistrée')}
+ $('addNote').onsubmit=e=>{e.preventDefault();log(point(id),'Note · '+$('newNote').value.trim());save();programmerResumes();evenement('NOTE',{id,note:$('newNote').value});finish('Note enregistrée')}
 }
 let swipe=null
 $('view').addEventListener('touchstart',e=>{
@@ -461,9 +463,9 @@ function home(a,p,n){
  else if(running&&waiting().length)html=bandeauIci()+waitingView()
  else{
   const reste=a.filter(x=>x.status==='À faire').length,q=pause&&s.repars&&point(s.repars.id)
-  html='<h2 class="nom">'+(pause?'En pause':running?'Tournée parcourue':'Shift terminé')+'</h2><p class="doux">'+(q?'Repars à '+hm(s.repars.m)+' pour '+esc(q.name)+'.':reste?reste+' arrêt'+(reste>1?'s':'')+' à faire':'Tout est traité.')+'</p>'+bandeauVersion()+'<div class="cmd">'+(running||pause?(running?'':'<button class="depart" onclick="shift(\'on\')">'+LECTURE+'<span>Reprendre le shift</span></button>')+boutonAvance()+(pause?boutonRestes():'<button class="calme" onclick="go(day,2)">Voir le récap</button>')+'<button class="calme" onclick="endShift()">Terminer le shift</button>'
+  html='<h2 class="nom">'+(pause?'En pause':running?'Tournée parcourue':'Shift terminé')+'</h2><p class="doux">'+(q?'Repars à '+hm(s.repars.m)+' pour '+esc(q.name)+'.':reste?reste+' arrêt'+(reste>1?'s':'')+' à faire':'Tout est traité.')+'</p>'+bandeauVersion()+'<div class="cmd">'+(running||pause?(running?'':'<button class="depart" onclick="shift(\'on\')">'+LECTURE+'<span>Reprendre le shift</span></button>')+boutonAvance()+(pause?boutonRestes():'<button class="calme" onclick="'+(semaineFinie()?'ouvrirSemaine()':'voirRecapJour()')+'">Voir le récap'+(semaineFinie()?' de la semaine':'')+'</button>')+'<button class="calme" onclick="endShift()">Terminer le shift</button>'
    // Shift terminé : la suite logique est la journée d'après, reprendre n'est plus qu'un recours.
-   :(jourSuivant(shiftDay)>0?'<button class="depart" onclick="ouvrirJour('+jourSuivant(shiftDay)+')"><span>Préparer '+nomJour(jourSuivant(shiftDay))+'</span></button><button class="calme" onclick="go(day,2)">Voir le récap</button>':'<button class="depart" onclick="go(day,2)"><span>Voir le récap</span></button>')+'<button class="calme petit" onclick="shift(\'on\')">Reprendre le shift de '+nomJour(shiftDay)+'</button><button class="calme petit" onclick="pickDay()">Changer de journée</button>')+'</div>'
+   :(jourSuivant(shiftDay)>0?'<button class="depart" onclick="ouvrirJour('+jourSuivant(shiftDay)+')"><span>Préparer '+nomJour(jourSuivant(shiftDay))+'</span></button><button class="calme" onclick="voirRecapJour()">Voir le récap</button>':'<button class="depart" onclick="ouvrirSemaine()"><span>Voir le récap de la semaine</span></button>')+'<button class="calme petit" onclick="shift(\'on\')">Reprendre le shift de '+nomJour(shiftDay)+'</button><button class="calme petit" onclick="pickDay()">Changer de journée</button>')+'</div>'
  }
  poserEcran('<div class="home">'+fondCarte(dessus)+panneau(html,running&&p?'arret'+(feuilleBasse?' basse':''):'')+'</div>')
 }
@@ -533,27 +535,40 @@ function plus(id){
  +o('time','Terminer le shift',finTexte().replace(/<[^>]+>/g,''),'endShift()')+'</div>')
 }
 function fullPoint(id){show('Fiche du point',detail(point(id))+historyFor(id))}
+// Les heures s'ajoutent jour après jour, avec le total de la semaine.
 function timesCard(){
- let lines=[]
+ let lines=[],total=0,cours=false,manque=[]
+ const h=n=>Math.floor(n/60)+'h'+pad(n%60)
  for(const i of JOURS){
  let s=session(i),spans=s.spans?.length?horaires(s).l:s.begin?[{start:s.begin,end:s.end||(s.state==='pause'?'pause en cours':null)}]:[]
- if(spans.length)lines.push(days[i].split(' ')[0]+' : '+spans.map(v=>v.start.replace(':','h')+' – '+(v.end?v.end.replace(':','h'):'en cours')).join(' / '))
+ const nom=days[i].split(' ')[0]
+ if(spans.length){
+  const n=spans.reduce((t,v)=>/^\d/.test(v.end||'')?t+(mins(v.end)-mins(v.start)+1440)%1440:t,0);total+=n;if(s.state==='on'||s.state==='pause')cours=true
+  lines.push(nom+' : '+spans.map(v=>v.start.replace(':','h')+' – '+(v.end?v.end.replace(':','h'):'en cours')).join(' / ')+(n?' ('+h(n)+')':''))
+ }else if(i<shiftDay&&pts.some(p=>p.day===i&&p.status!=='À faire')){lines.push(nom+' : à compléter');manque.push(nom.toLowerCase())}
  }
- return (lines.length?'<pre id="hoursText" contenteditable="plaintext-only" spellcheck="false">'+esc('Hello, voici mes heures.\n\n'+lines.join('\n'))+'</pre>':'<p class="doux">Aucun shift démarré.</p>')
+ return (lines.length?'<pre id="hoursText" contenteditable="plaintext-only" spellcheck="false">'+esc('Hello, voici mes heures.\n\n'+lines.join('\n')+(total?'\n\nTotal'+(cours?' pour le moment':'')+(manque.length?(cours?',':'')+' sans '+manque.join(' ni '):'')+' : '+h(total):''))+'</pre>':'<p class="doux">Aucun shift démarré.</p>')
 }
+const SALUT='Hello Greg, '
+let recapAffiche=''
 function recap(){
+ fermetures31();resumerNotes()
+ if(aEnvoyer==='semaine'){
+  const t=texteSemaine();recapAffiche=t
+  $('view').innerHTML=vueRecap(semainePoints(),t?'<pre id="report" contenteditable="plaintext-only" spellcheck="false" aria-label="Récap de la semaine modifiable">'+esc(t)+'</pre>':'<p class="doux">Il se remplira au fil de tes validations.</p>',[],[]);return
+ }
  let a=list(),s=session(day),logs=db.logs.filter(l=>l.id&&l.from===day&&!l.text.startsWith('Planning ·')),valid=a.filter(p=>p.status==='Validé'),exceptions=[],notes=[]
  for(let p of a){
   let l=logs.filter(l=>l.id===p.id&&(l.result||l.text.includes('Statut ·'))).at(-1)
-  let memo=l?.memo??l?.text.split(' — ').slice(1).join(' — ')
-  if(p.status==='Fermé'||p.status==='À revoir'||(s.state==='end'&&p.status==='À faire'))exceptions.push(p.name+' · '+({'Fermé':'Fermé','À revoir':'Passé, à revoir','À faire':'Non visité'})[p.status]+(memo?' — '+memo:''))
+  let memo=noteCourte(l?.memo??l?.text.split(' — ').slice(1).join(' — '));if(memo==='OK')memo=''
+  if(p.status==='Fermé'||p.status==='À revoir'||(s.state==='end'&&p.status==='À faire'))exceptions.push(p.name+' · '+(p.status==='Fermé'?etatCourt(p):({'À revoir':'Passé, à revoir','À faire':'Non visité'})[p.status]+(memo?' — '+memo:'')))
   if(p.status==='Validé'&&p.reste?.length)exceptions.push(p.name+' · fait en partie, reste : '+(p.supports?p.reste.join(', '):p.reste.join(', ').toLowerCase())+(memo?' — '+memo:''))
   else if(p.status==='Validé'&&(memo||p.plannedDay!=null))notes.push(p.name+(p.plannedDay!=null?(p.plannedDay>day?' · validé en avance':' · rattrapé'):'')+(memo?' — '+memo:''))
  }
  let moved=new Map()
  for(let l of logs){
   if(l.moved||l.to!==day)moved.set(l.id,l)
-  else if(!l.result&&/^(Note|Ajout) /.test(l.text))notes.push(l.name+' — '+l.text.replace(/^Note · /,''))
+  else if(!l.result&&/^(Note|Ajout) /.test(l.text)){const t=/^Note · /.test(l.text)?noteCourte(l.text.slice(7)):l.text;if(t!=='OK'&&!(/^Note/.test(l.text)&&point(l.id)?.status==='Fermé'))notes.push(l.name+' — '+t)}
  }
  for(let l of moved.values()){
   let p=point(l.id),txt=l.name+' · Déplacé à '+days[l.to].toLowerCase()+' à '+(l.targetTime||p.time)+(l.memo?' — '+l.memo:'')
@@ -561,20 +576,22 @@ function recap(){
  }
  let content=logs.length||valid.length||exceptions.length
  if(!content){$('view').innerHTML=vueRecap(a,'<p class="doux">Il se remplira au fil de tes validations.</p>',[],[]);return}
- let lines=['Hello Greg, voici mon récap du routing de '+days[day].split(' ')[0].toLowerCase()+'.']
+ let lines=[SALUT+'voici mon récap du routing de '+days[day].split(' ')[0].toLowerCase()+'.']
 
  let complete=!a.some(p=>p.status==='À faire')||s.state==='end'
  lines.push('',complete?(exceptions.length?'Tout est validé sauf':'Tout est validé.'):(valid.length+(valid.length===1?' point validé pour le moment.':' points validés pour le moment.')))
  if(exceptions.length)lines.push(...exceptions.map(x=>'• '+x))
  if(notes.length)lines.push('','Notes',...notes.map(x=>'• '+x))
+ recapAffiche=lines.join('\n')
  $('view').innerHTML=vueRecap(a,'<pre id="report" contenteditable="plaintext-only" spellcheck="false" aria-label="Récap modifiable">'+esc(lines.join('\n'))+'</pre>',valid,logs)
 }
 // Un seul message à la fois, tel qu'il partira, et un seul bouton pour l'envoyer.
 let aEnvoyer='recap'
 function vueRecap(a,texte,valid,logs){
- const h=aEnvoyer==='heures',message=h?timesCard():texte,pret=/<pre/.test(message)
- return bilanHaut(a)+'<div class="choix" role="group" aria-label="Message à envoyer"><button aria-pressed="'+!h+'" onclick="aEnvoyer=\'recap\';recap()">Mon récap</button><button aria-pressed="'+h+'" onclick="aEnvoyer=\'heures\';recap()">Mes heures</button></div><section class="message">'+message+'</section>'
- +(pret?'<div class="cmd envoi"><button class="plein" onclick="shareText('+(h?1:'')+')">'+I('nav')+(h?'Envoyer mes heures':'Envoyer mon récap')+'</button><button class="doublee" aria-label="Copier" onclick="copyText('+(h?1:'')+')">'+I('copie')+'</button></div><p class="doux petit centre">Touche le texte pour le corriger.'+(!h&&serveurActif()?' <button class="lien" onclick="reformuler()">Reformuler</button>':'')+'</p>':'')+bilan(valid,logs)
+ const h=aEnvoyer==='heures',w=aEnvoyer==='semaine',onglet=(k,t)=>'<button aria-pressed="'+(aEnvoyer===k)+'" onclick="aEnvoyer=\''+k+'\';recap()">'+t+'</button>',message=h?timesCard():texte,pret=/<pre/.test(message)
+ // La semaine est longue : le bouton d'envoi reste en haut.
+ const boutons=pret?'<div class="cmd envoi"><button class="plein" onclick="shareText('+(h?1:'')+')">'+I('nav')+(h?'Envoyer mes heures':w?'Envoyer ma semaine':'Envoyer mon récap')+'</button><button class="doublee" aria-label="Copier" onclick="copyText('+(h?1:'')+')">'+I('copie')+'</button></div><p class="doux petit centre">Touche le texte pour le corriger.'+(!h&&!w&&serveurActif()?' <button class="lien" onclick="reformuler()">Reformuler</button>':'')+'</p>':''
+ return questionKineo()+bilanHaut(a)+'<div class="choix" role="group" aria-label="Message à envoyer">'+onglet('recap','Journée')+onglet('semaine','Semaine')+onglet('heures','Heures')+'</div>'+(w?boutons:'')+'<section class="message">'+message+'</section>'+(w?'':boutons)+bilan(valid,logs)
 }
 const bilanHaut=a=>{const n=x=>a.filter(p=>p.status===x).length,t=a.filter(p=>p.status!=='À faire').length;return '<section class="bilan"><h2>'+t+' <span>sur '+a.length+'</span></h2><div class="barre"><i style="width:'+100*t/(a.length||1)+'%"></i></div><p><span class="point vert"></span>'+n('Validé')+' validé'+(n('Validé')>1?'s':'')+'<span class="point rouge"></span>'+n('Fermé')+' fermé'+(n('Fermé')>1?'s':'')+'</p></section>'}
 function choisirTheme(t){try{t?localStorage.setItem('virage-theme',t):localStorage.removeItem('virage-theme')}catch{}appliquerTheme();for(const b of document.querySelectorAll('.petitChoix button'))b.setAttribute('aria-pressed',String(b.textContent===({'':'Auto',clair:'Clair',sombre:'Sombre'})[t]))}

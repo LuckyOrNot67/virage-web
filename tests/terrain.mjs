@@ -583,6 +583,40 @@ await Promise.all([
     await p.click('text=en retard'); await p.click('text=Reprendre dès')
     return p.evaluate(() => [31, 55].every(id => point(id).day === 4) && [28, 52].every(id => point(id).day === 2) && !restes().length && [2, 4].every(d => !session(d).impossibles.length))
   }),
+  check('Récap de la semaine : s’ouvre seul au dernier point, une ligne courte par point, notes résumées sur place', async () => {
+    const p = await open('2026-12-31T10:00:00+01:00', { xy: [50.5423, 5.4809] })
+    await p.evaluate(() => { for (const q of pts) if (q.day !== 3 && ![214, 217, 221].includes(q.id)) q.status = 'Validé'; save(); render() }); await start(p)
+    await p.evaluate(() => { conclure(214, 'Validé', 'Alors le monsieur à l’accueil m’a dit de repasser demain vers 18h parce que la patronne n’est pas là'); conclure(217, 'Fermé', ''); render() }); await p.clock.runFor(5000)
+    if (await p.evaluate(() => page === 2)) return 'trop tôt'
+    await p.evaluate(() => { modal.close(); conclure(221, 'Validé', 'ok'); render() }); await p.clock.runFor(6000)
+    const t = await p.innerText('#report'); if (!await p.evaluate(() => page === 2 && db.semaineVue)) return 'pas ouvert'
+    if (!/72 points? validés?, 1 fermé, sur 73/.test(t) && !/validés, \d+ fermés?, sur 73/.test(t)) return t.slice(0, 160)
+    if (!/Fun Gym · Fermé · passage à 10h00/.test(t) || !/Kineo Angleur · OK · Repasser demain vers 18h/.test(t) || !/Ideal Fitness · OK\n|Ideal Fitness · OK$/.test(t) || /monsieur/.test(t)) return t.slice(-400)
+    return p.evaluate(() => { go(day, 0); return db.logs.some(l => /monsieur à l’accueil/.test(l.text)) && !semainePoints().some(q => q.status === 'À faire') })
+  }),
+  check('Notes résumées par l’IA : gardées si fidèles, refusées si une heure est inventée, une seule demande', async () => {
+    const vus = [], p = await open('2026-12-31T10:00:00+01:00', { xy: [50.5423, 5.4809], ia: q => { if (q.prompt !== 'note-summary') return null; vus.push(q.contexte.notes); return { items: q.contexte.notes.map(n => ({ n: n.n, short: /14h/.test(n.text) ? 'Passage à 14h, accueil absent' : 'Repasser à 19h' })) } } })
+    await start(p); await p.evaluate(() => { conclure(214, 'Validé', 'je suis passé vers 14h et il n’y avait vraiment personne à l’accueil pour me répondre'); conclure(221, 'Validé', 'j’ai mis les cartes au comptoir à côté de la caisse comme la dernière fois') })
+    await p.clock.runFor(4000); await p.waitForTimeout(300); await p.evaluate(() => voirRecapJour(4)); await p.clock.runFor(3000); await p.waitForTimeout(200)
+    const t = await p.innerText('#report'); return vus.length === 1 && vus[0].length === 4 && await p.evaluate(() => db.resumes['Aucune information sur place. Passage à 19h.'] === 'Aucune information sur place. Passage à 19h' && db.logs.some(l => /vraiment personne/.test(l.memo))) && !JSON.stringify(vus).includes('Kineo') && /Kineo Angleur — Passage à 14h, accueil absent/.test(t) && !/19h/.test(t) && /comptoir/.test(t) || (vus.length + t + JSON.stringify(await p.evaluate(() => [db.resumes, db.ia]))).replace(/\n/g, '|')
+  }),
+  check('Jeudi 31 : Condroz Fit et le Kineo non validé notés fermés à 14h, une seule fois ; question s’il y en a plusieurs', async () => {
+    const o = await open('2026-12-31T09:00:00+01:00', { xy: [50.5423, 5.4809] }); await start(o); if (await o.evaluate(() => point(213).status !== 'À faire')) return 'avant 14h'
+    const base = kineos => o.evaluate(k => { const d = JSON.parse(JSON.stringify(db)); for (const q of d.points) if (/^Kineo/.test(q.name)) q.status = k.includes(q.id) ? 'À faire' : 'Validé'; return JSON.stringify(d) }, kineos)
+    const p = await open('2026-12-31T16:00:00+01:00', { saved: await base([239]) }); await p.clock.runFor(500)
+    if (!await p.evaluate(() => [213, 239].every(id => point(id).status === 'Fermé') && /pas d’info sur le site/.test(etatCourt(point(239))) && point(214).status === 'Validé')) return 'un seul'
+    await p.evaluate(() => { resetPoint(239); fermetures31() }); if (await p.evaluate(() => point(239).status === 'Fermé')) return 'revient'
+    const q = await open('2026-12-31T16:00:00+01:00', { saved: await base([239, 242]) }); await q.clock.runFor(500)
+    if (await q.evaluate(() => point(239).status !== 'À faire' || point(242).status !== 'À faire' || point(213).status !== 'Fermé')) return 'deviné'
+    await q.evaluate(() => { modal.close(); voirRecapJour(4) }); await q.click('.question >> text=Barchon')
+    return q.evaluate(() => point(242).status === 'Fermé' && point(239).status === 'À faire' && !document.querySelector('.question'))
+  }),
+  check('Heures : ajoutées jour après jour avec le total, un jour sans heures est signalé', async () => {
+    const p = await open('2026-12-30T12:00:00+01:00')
+    return p.evaluate(() => { for (const q of pts) if (q.day === 0) q.status = 'Validé'; db.sessions[1] = { state: 'end', begin: '08:30', end: '17:00', spans: [{ start: '08:30', end: '12:00' }, { start: '13:00', end: '17:00' }] }; db.sessions[2] = { state: 'on', start: Date.now(), begin: '10:00', spans: [{ start: '10:00', end: '11:30' }, { start: '12:00' }] }
+      aEnvoyer = 'heures'; page = 2; day = shiftDay = 2; render(); const t = $('hoursText').textContent
+      return /Total pour le moment, sans lundi : 9h00/.test(t) && /Lundi : à compléter/.test(t) && /Mardi : 08h30 – 12h00 \/ 13h00 – 17h00 \(7h30\)/.test(t) || t })
+  }),
   check('Jeudi : lendemain du mercredi, dernier jour, supports non faits notés au récap', async () => {
     const p = await open('2026-12-31T09:00:00+01:00', { xy: [50.5423, 5.4809] }); await start(p)
     return p.evaluate(() => { if (shiftDay !== 4 || jourSuivant(2) !== 4 || jourSuivant(4) !== -1) return 'jour ' + shiftDay

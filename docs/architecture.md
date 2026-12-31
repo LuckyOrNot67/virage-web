@@ -10,6 +10,7 @@ iPhone (GitHub Pages, public)                 Serveur privé (Cloudflare Workers
   fond.js       dessin de la carte, tracé
   cerveau.js    événements, mémoire, IA         secrets : clé API, code d'accès
   contexte.js   résumé envoyé à l'IA
+  semaine.js    récap de la semaine, notes courtes
   sauvegarde.js copies, restauration
   sw.js         lancement sans réseau
 ```

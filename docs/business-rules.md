@@ -115,10 +115,13 @@ Liège, sans Full Facing : 10, 12, 14, 17, 19, 20, 22, 23, 24, 26, 35, 49, 50, 5
 
 ## Récapitulatifs
 
-Deux textes, modifiables, copiés ou partagés à la main, jamais envoyés automatiquement.
+Trois textes, modifiables, copiés ou partagés à la main, jamais envoyés automatiquement.
 
 1. **Journée** : court, naturel. Seulement les points non réalisés, fermetures et raisons, reports finaux, points faits en avance, remarques utiles. Un point replanifié quatre fois puis validé n'apparaît pas. Vide avant toute action.
-2. **Heures** : une ligne par jour, par exemple « Lundi : 8h30 - 12h00 / 13h00 - 19h30 ».
+2. **Semaine** : tous les points, d'abord ceux qui ne sont pas validés, puis les validés jour par jour. Une ligne courte par point : « OK », « Fermé », « Passage à 14h ». S'affiche seule une fois, quand tous les points sont traités ou que le dernier shift est terminé.
+3. **Heures** : une ligne par jour, par exemple « Lundi : 8h30 - 12h00 / 13h00 - 19h30 », ajoutée au fur et à mesure, puis le total. Un jour travaillé sans heures connues est noté « à compléter » et le total le dit.
+
+Notes : dictées, donc souvent longues. L'IA les raccourcit pour les récaps, l'original reste dans l'historique. Un résumé qui contient une heure, une date, une fermeture ou un retour absent de la note est refusé, et la version du téléphone est gardée.
 
 L'historique complet reste personnel et séparé.
 

@@ -210,3 +210,4 @@ input,textarea,select{background:var(--creux);color:var(--encre);border-color:va
 #listeAvance{max-height:36vh}
 #modal .puces+.sheetPlace{margin-top:0}
 .restes .doute{display:inline;color:var(--rouge)}.etiquette.doute{color:var(--rouge)}
+.question{margin-bottom:12px;padding:14px 16px}.question p{margin:0 0 10px;font-weight:600}.question .puces{margin:0}

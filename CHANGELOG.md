@@ -2,6 +2,15 @@
 
 Format : date, ce qui change pour l'utilisateur, notes techniques, migration éventuelle.
 
+## 31 décembre 2026 — récap de la semaine
+
+- Récap en trois parties : Journée, Semaine, Heures. La semaine liste chaque point validé ou pas validé, une ligne courte par point. Elle s'ouvre seule quand tout est traité.
+- Les notes trop longues sont raccourcies par l'IA dans les récaps. Sans réseau, le téléphone les raccourcit lui-même. Le texte complet reste dans l'historique.
+- Les heures s'ajoutent jour après jour, avec le total. Un jour sans heures est signalé et n'est pas compté.
+- Condroz Fit et le Kineo non validé sont notés fermés à 14h le 31 décembre. S'il reste plusieurs Kineo, l'app demande lequel.
+
+Technique : `semaine.js`, consigne `note-summary` côté serveur. Champs ajoutés sans rien changer aux anciens : `db.resumes`, `db.semaineVue`.
+
 ## 30 décembre 2026 — avancer sans limite d'heure
 
 - La proposition vient dès la fin de tournée, même pour une courte attente et même si la journée finit plus tard. Aucun point du jour n'est perdu.
